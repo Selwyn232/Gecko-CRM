@@ -83,7 +83,7 @@ export function QuotePrintPage() {
       </dl>
 
       <section style={{ marginTop: 24, fontSize: 13 }}>
-        <p>Betaling: 70% na het inplannen van de schouw, vóór de schouw te voldoen; 30% en eventueel overeengekomen meerwerk na werkende oplevering.</p>
+        <p>Betaling: 70% na het inplannen van de installatie, vóór de installatie te voldoen; 30% en eventueel overeengekomen meerwerk na werkende oplevering.</p>
       </section>
 
       <section className="print-sign">

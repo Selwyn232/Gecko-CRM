@@ -68,7 +68,7 @@ describe("projecten en klantreis", () => {
     expect(p.status.key).toBe("order_getekend");
     expect(p.history).toHaveLength(1);
     expect(p.displayNumber).toMatch(/^P-\d{6}$/);
-    expect(p.nextStatuses.map((s: { key: string }) => s.key)).toEqual(["wacht_financiering", "schouw_inplannen", "geannuleerd"]);
+    expect(p.nextStatuses.map((s: { key: string }) => s.key)).toEqual(["wacht_financiering", "installatie_inplannen", "installatie_ingepland", "geannuleerd"]);
     const events = await ctx.db.select().from(outboxEvents).where(eq(outboxEvents.aggregateId, p.id));
     expect(events.map((e) => e.type)).toEqual(["project.created"]);
   });
@@ -89,12 +89,12 @@ describe("projecten en klantreis", () => {
     const skip = await api("POST", `/projects/${p.id}/status`, { toStatusId: byKey("afgerond") });
     expect(skip.json().error.code).toBe("transition_not_allowed");
 
-    const ok = await api("POST", `/projects/${p.id}/status`, { toStatusId: byKey("schouw_inplannen"), expectedStatusId: p.statusId, note: "Geen financiering" });
+    const ok = await api("POST", `/projects/${p.id}/status`, { toStatusId: byKey("installatie_inplannen"), expectedStatusId: p.statusId, note: "Geen financiering" });
     expect(ok.statusCode).toBe(200);
-    expect(ok.json().status.key).toBe("schouw_inplannen");
+    expect(ok.json().status.key).toBe("installatie_inplannen");
     expect(ok.json().history[0].note).toBe("Geen financiering");
 
-    const stale = await api("POST", `/projects/${p.id}/status`, { toStatusId: byKey("schouw_ingepland"), expectedStatusId: p.statusId });
+    const stale = await api("POST", `/projects/${p.id}/status`, { toStatusId: byKey("installatie_ingepland"), expectedStatusId: p.statusId });
     expect(stale.json().error.code).toBe("status_changed");
 
     const events = await ctx.db.select().from(outboxEvents).where(eq(outboxEvents.aggregateId, p.id));

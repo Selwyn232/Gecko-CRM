@@ -58,8 +58,6 @@ export function ProjectDetailPage() {
   const manage = can("projects.manage");
   // B86: plannen alleen met een geaccepteerde offerte.
   const signed = quotes.data ? quotes.data.some((q) => q.effectiveStatus === "accepted") : !can("quotes.read");
-  // B82: klantreis zonder schouw (bv. Greenteam) → geen knop "Schouw plannen".
-  const hasSurvey = !allStatuses.length || allStatuses.some((s) => ["schouw_inplannen", "schouw_ingepland", "schouw_uitgevoerd"].includes(s.key));
 
   return (
     <>
@@ -140,7 +138,6 @@ export function ProjectDetailPage() {
             )}
             {can("planning.manage") && signed && (
               <div className="row">
-                {hasSurvey && <button className="btn small" onClick={() => setPlanType("survey")}>Schouw plannen</button>}
                 <button className="btn small" onClick={() => setPlanType("installation")}>Installatie plannen</button>
               </div>
             )}
@@ -148,7 +145,7 @@ export function ProjectDetailPage() {
           {!appointments.data?.length ? <div className="empty">Nog geen afspraken.</div> : <AppointmentsTable items={appointments.data} onCancel={can("planning.manage") ? setCancelling : undefined} />}
         </div>
       )}
-      {planType && <PlanModal projectId={p.id} type={planType} title={`${planType === "survey" ? "Schouw" : "Installatie"} plannen`} onClose={() => setPlanType(null)} />}
+      {planType && <PlanModal projectId={p.id} type={planType} title="Installatie plannen" onClose={() => setPlanType(null)} />}
       {cancelling && <CancelModal appointment={cancelling} onClose={() => setCancelling(null)} />}
       {can("quotes.read") && quotes.data && quotes.data.length > 0 && (
         <div className="card flush">

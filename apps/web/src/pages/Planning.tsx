@@ -7,10 +7,10 @@ import { ErrorBox, Field, Loading, Modal, PageHead } from "../components/ui";
 import { addDaysIso, APPOINTMENT_STATUS, APPOINTMENT_TYPE, daysSince, formatCents, formatDateTime, REPORT_REVIEW, TIME_WINDOW, todayIso, weekday } from "../format";
 import { useOrganizations } from "../hooks";
 
-type Tab = "survey" | "installation" | "agenda" | "attention" | "reports" | "penalties";
+type Tab = "installation" | "agenda" | "attention" | "reports" | "penalties";
 
 export function PlanningPage() {
-  const [tab, setTab] = useState<Tab>("survey");
+  const [tab, setTab] = useState<Tab>("installation");
   const reports = useQuery({ queryKey: ["reports", "pending"], queryFn: () => api.get<Report[]>("/reports?review=pending") });
   const attention = useQuery({
     queryKey: ["appointments", "attention"],
@@ -18,20 +18,19 @@ export function PlanningPage() {
   });
   return (
     <>
-      <PageHead title="Planning" sub="Schouwen en installaties inplannen op de opgegeven beschikbaarheid van installatiepartners." />
+      <PageHead title="Planning" sub="Installaties en service inplannen op de beschikbaarheid van de monteurs. Er wordt niet meer geschouwd (B89)." />
       <div className="tabs">
-        <button className={tab === "survey" ? "active" : ""} onClick={() => setTab("survey")}>Schouw te plannen</button>
         <button className={tab === "installation" ? "active" : ""} onClick={() => setTab("installation")}>Installatie te plannen</button>
         <button className={tab === "agenda" ? "active" : ""} onClick={() => setTab("agenda")}>Agenda</button>
         <button className={tab === "attention" ? "active" : ""} onClick={() => setTab("attention")}>Aanbetaling open {attention.data?.length ? <span className="badge red">{attention.data.length}</span> : null}</button>
         <button className={tab === "reports" ? "active" : ""} onClick={() => setTab("reports")}>Rapporten {reports.data?.length ? <span className="badge yellow">{reports.data.length}</span> : null}</button>
         <button className={tab === "penalties" ? "active" : ""} onClick={() => setTab("penalties")}>Sancties</button>
       </div>
-      {(tab === "survey" || tab === "installation") && <ToPlan type={tab} />}
+      {tab === "installation" && <ToPlan type={tab} />}
       {tab === "agenda" && <Agenda />}
       {tab === "attention" && (
         <>
-          <div className="alert warning">Geplande schouwen waarvoor de aanbetaling nog niet is betaald. Neem contact op met de klant of verzet de schouw.</div>
+          <div className="alert warning">Geplande installaties waarvoor de aanbetaling nog niet is betaald. Neem contact op met de klant of verzet de installatie.</div>
           <div className="card flush">{!attention.data?.length ? <div className="empty">Geen signaleringen.</div> : <AppointmentsTable items={attention.data} />}</div>
         </>
       )}
@@ -119,7 +118,7 @@ export function PlanModal({ projectId, type, title, onClose }: { projectId: stri
           <p className="muted" style={{ fontSize: 13 }}>
             {type === "installation"
               ? `Een installatie duurt 6 uur${first && first.days > 1 ? ` per dag, ${first.days} dagen` : ""}.`
-              : "Een schouw duurt 2 uur."}{" "}
+              : "Een afspraak duurt 2 uur."}{" "}
             De rijtijd vanaf de vorige klus van de monteur is al meegerekend. De klant krijgt een bevestiging: 08:00 als eerste klus, anders een tijdvak van 2 uur.
           </p>
           {!!slots.data?.suggestions.length && (

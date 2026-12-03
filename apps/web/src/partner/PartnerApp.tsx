@@ -227,7 +227,7 @@ function PartnerAppointments() {
   const openPenalties = (penalties.data ?? []).filter((p) => p.status === "open");
   return (
     <>
-      <PageHead title="Afspraken" sub="Uw geplande schouwen en installaties. Lever na afloop het rapport in met foto's." />
+      <PageHead title="Afspraken" sub="Uw geplande installaties. Lever na afloop het opleverrapport in met foto's en handtekening." />
       {todo.length > 0 && <div className="alert warning">{todo.length} afspraak/afspraken wacht(en) op een rapport.</div>}
       <div className="card flush">
         {list.isLoading ? <Loading /> : !list.data?.length ? <div className="empty">Geen afspraken.</div> : (

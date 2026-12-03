@@ -200,16 +200,7 @@ export async function createTestScenario(db: Db, actor: ActorContext, input: { p
   const accepted = await acceptQuote(db, actor, quote.id, { acceptedByName: "Test Klant", method: "email" });
   const projectId = accepted.projectId!;
 
-  // Naar "Schouw in te plannen" (of de eerste status die naar het inplannen van de schouw leidt).
-  const [proj] = await db.select({ statusId: projects.statusId }).from(projects).where(eq(projects.id, projectId));
-  const target = proj ? await statusByKeyInJourneyOf(db, proj.statusId, "schouw_inplannen") : undefined;
-  if (target) {
-    try {
-      await changeStatus(db, actor, projectId, { toStatusId: target.id, note: "Testscenario" });
-    } catch {
-      /* klantreis is aangepast; project blijft in de startstatus */
-    }
-  }
+  // B89: geen schouw meer; het project staat klaar om de installatie in te plannen (startstatus "Offerte getekend").
   await recordAudit(db, actor, { action: "test.scenario_created", entityType: "project", entityId: projectId });
   const [channel] = await db.select().from(salesChannels).where(eq(salesChannels.id, pick.channelId));
   return {

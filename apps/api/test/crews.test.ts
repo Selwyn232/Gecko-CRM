@@ -27,13 +27,13 @@ afterAll(async () => ctx.close());
 const scenario = async () => (await call("POST", "/testing/scenario", { productGroupId: groupId, email: "c@example.nl", postalCode: "3511 AB", salesChannelId: channelId })).json();
 
 describe("meerdere monteurs en planvoorstel (B87)", () => {
-  it("met 2 monteurs passen 2 schouwen op hetzelfde moment, een derde niet; voorstel houdt rekening met rijtijd", async () => {
+  it("met 2 monteurs passen 2 installaties op hetzelfde moment, een derde niet; voorstel met uitleg", async () => {
     const a = await scenario();
     const b = await scenario();
     const c = await scenario();
     const date = addDays(todayIso(), 3);
     const techs = (await call("GET", `/planning/technicians?partnerId=${a.partnerId}`)).json() as { id: string }[];
-    const plan = (projectId: string, technicianId: string) => call("POST", `/projects/${projectId}/appointments`, { type: "survey", date, technicianId, startMinute: 480 });
+    const plan = (projectId: string, technicianId: string) => call("POST", `/projects/${projectId}/appointments`, { type: "installation", date, technicianId, startMinute: 480 });
 
     expect((await plan(a.projectId, techs[0]!.id)).statusCode).toBe(201);
     expect((await plan(b.projectId, techs[0]!.id)).json().error.code).toBe("no_capacity");
@@ -48,12 +48,12 @@ describe("meerdere monteurs en planvoorstel (B87)", () => {
     const blocks = (await call("GET", `/planning/availability?from=${date}&to=${date}&partnerId=${a.partnerId}`)).json();
     expect(blocks.filter((x: { part: string; appointmentId: string | null }) => x.part === "08" && x.appointmentId)).toHaveLength(2);
 
-    // Voorstel voor c: niet om 08:00 die dag; wel direct erna (zelfde adres, korte rijtijd), met uitleg
-    const s = (await call("GET", `/planning/slots?projectId=${c.projectId}&type=survey`)).json();
+    // Voorstel voor c: die dag zitten beide monteurs vol (installatie 08:00–14:00, daarna past er geen 6 uur meer); wel met uitleg
+    const s = (await call("GET", `/planning/slots?projectId=${c.projectId}&type=installation`)).json();
     expect(s.suggestions.length).toBeGreaterThan(0);
     expect(s.suggestions[0].reasons.length).toBeGreaterThan(0);
-    expect(s.suggestions.some((x: { date: string; startMinute: number }) => x.date === date && x.startMinute === 480)).toBe(false);
-    const sameDay = s.slots.find((x: { date: string; startMinute: number }) => x.date === date && x.startMinute > 480);
-    expect(sameDay.travelBefore).toBe(5);
+    expect(s.slots.some((x: { date: string }) => x.date === date)).toBe(false);
+    // Een schouw kan niet meer worden ingepland (B89)
+    expect((await call("GET", `/planning/slots?projectId=${c.projectId}&type=survey`)).statusCode).toBe(400);
   });
 });

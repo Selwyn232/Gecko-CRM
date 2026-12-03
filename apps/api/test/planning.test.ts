@@ -59,17 +59,20 @@ async function partnerUser(orgId: string, username: string) {
   return { headers: { authorization: `Bearer ${res.json().token}` }, id: u!.id };
 }
 
-async function projectReadyForSurvey(lastName: string, postalCode = "1234AB") {
+/** Getekende offerte → project in de startstatus (B89: geen schouw meer, direct installatie inplannen). */
+async function projectReady(lastName: string, postalCode = "1234AB") {
   const c = (await call("POST", "/customers", { lastName, email: `${lastName.toLowerCase()}@example.nl`, property: { street: "Weg", houseNumber: "1", postalCode, city: "Ede" } })).json();
   const q = (await call("POST", "/quotes", { customerId: c.id, propertyId: c.properties[0].id, productGroupId: groupId, salesChannelId: channelId })).json();
   await call("POST", `/quotes/${q.id}/lines`, { productId: pkgId, quantity: 1 });
   await call("POST", `/quotes/${q.id}/send`);
   const projectId = (await call("POST", `/quotes/${q.id}/accept`, { acceptedByName: lastName, method: "email" })).json().projectId as string;
-  const journey = (await call("GET", `/journeys/${groupId}`)).json() as { id: string; key: string }[];
-  await call("POST", `/projects/${projectId}/status`, { toStatusId: journey.find((s) => s.key === "schouw_inplannen")!.id });
   await flush();
   return projectId;
 }
+const signedReport = async (appointmentId: string, headers: Record<string, string>, data: object = {}) => {
+  const sig = (await call("POST", `/partner/appointments/${appointmentId}/files`, { filename: "handtekening.jpg", dataBase64: JPEG }, headers)).json();
+  return call("POST", `/partner/appointments/${appointmentId}/report`, { positive: true, data, customerSignedName: "Klant", customerSignatureFileId: sig.id }, headers);
+};
 const statusKey = async (projectId: string) => (await call("GET", `/projects/${projectId}`)).json().status.key as string;
 
 beforeAll(async () => {
@@ -127,37 +130,39 @@ describe("planning en partnerportaal", () => {
     expect((await call("GET", "/customers", undefined, partnerAHeaders)).statusCode).toBe(403);
   });
 
-  it("volledige keten: schouw → aanbetaling vóór schouw → rapport met meerwerk → installatie → oplevering → eindfactuur", async () => {
-    const projectId = await projectReadyForSurvey("Keten");
-    const toPlan = (await call("GET", "/planning/to-plan?type=survey")).json();
+  it("volledige keten: installatie inplannen → aanbetaling → oplevering met handtekening → eindfactuur (B89: geen schouw)", async () => {
+    const projectId = await projectReady("Keten");
+    expect(await statusKey(projectId)).toBe("order_getekend");
+    const toPlan = (await call("GET", "/planning/to-plan?type=installation")).json();
     expect(toPlan.map((p: { projectId: string }) => p.projectId)).toContain(projectId);
+    // Schouwen bestaan niet meer
+    expect((await call("GET", `/planning/slots?projectId=${projectId}&type=survey`)).statusCode).toBe(400);
+    expect((await call("GET", "/planning/to-plan?type=survey")).json()).toHaveLength(0);
 
-    // Vrije momenten: alleen partner A heeft beschikbaarheid
-    const slots = (await call("GET", `/planning/slots?projectId=${projectId}&type=survey`)).json();
-    expect(slots.slots[0]).toMatchObject({ date: todayIso(), startMinute: 480, time: "08:00–10:00", partnerId: partnerA, technicianId: techA });
-    expect(slots.slots[1]).toMatchObject({ date: todayIso(), startMinute: 600 });
+    // Vrije momenten: alleen monteur A (partner A) heeft beschikbaarheid; installatie warmtepomp = 6 uur × 2 dagen
+    const slots = (await call("GET", `/planning/slots?projectId=${projectId}&type=installation`)).json();
+    expect(slots.slots[0]).toMatchObject({ date: todayIso(), startMinute: 480, time: "08:00–14:00", partnerId: partnerA, technicianId: techA, days: 2 });
 
     const d3 = addDays(todayIso(), 3);
-    const appt = await call("POST", `/projects/${projectId}/appointments`, { type: "survey", date: d3, technicianId: techA, startMinute: 480 });
+    const appt = await call("POST", `/projects/${projectId}/appointments`, { type: "installation", date: d3, technicianId: techA, startMinute: 480 });
     expect(appt.statusCode, appt.body).toBe(201);
-    expect(appt.json()).toMatchObject({ technicianUserId: techA, startMinute: 480, durationMinutes: 120 });
-    expect(mail.sent.at(-1)!.subject).toContain("schouw is ingepland");
-    // Eerste klus van de dag: exact 08:00
+    expect(appt.json()).toMatchObject({ technicianUserId: techA, startMinute: 480, durationMinutes: 360, days: 2 });
+    expect(mail.sent.at(-1)!.subject).toContain("installatie is ingepland");
     expect(mail.sent.at(-1)!.text).toContain("om 08:00 uur");
-    // 08–10 is nu bezet. De volgende klus kan pas na de rijtijd (zelfde postcode: 5 min → 10:15)
-    const other = await projectReadyForSurvey("Vol");
-    expect((await call("POST", `/projects/${other}/appointments`, { type: "survey", date: d3, technicianId: techA, startMinute: 480 })).json().error.code).toBe("no_capacity");
-    expect((await call("POST", `/projects/${other}/appointments`, { type: "survey", date: d3, technicianId: techA, startMinute: 600 })).json().error.code).toBe("no_capacity");
-    const otherSlots = (await call("GET", `/planning/slots?projectId=${other}&type=survey`)).json().slots;
-    expect(otherSlots.some((x: { date: string; startMinute: number }) => x.date === d3 && x.startMinute === 480)).toBe(false);
-    const after = otherSlots.find((x: { date: string; startMinute: number }) => x.date === d3 && x.startMinute === 615);
-    expect(after).toMatchObject({ travelBefore: 5 });
+    // Beide dagen van monteur A zijn nu bezet
+    const other = await projectReady("Vol");
+    expect((await call("POST", `/projects/${other}/appointments`, { type: "installation", date: d3, technicianId: techA, startMinute: 480 })).json().error.code).toBe("no_capacity");
+    const otherSlots = (await call("GET", `/planning/slots?projectId=${other}&type=installation`)).json().slots;
+    expect(otherSlots.some((x: { date: string }) => x.date === d3 || x.date === addDays(todayIso(), 4))).toBe(false);
     // Bezet blok kan niet worden uitgezet
     expect((await call("PUT", "/partner/availability", { technicianId: techA, changes: [{ date: d3, part: "08", available: false }] }, partnerAHeaders)).json().error.code).toBe("block_in_use");
+    // Installatie moet bij de partner van het project
+    await call("PATCH", `/projects/${other}`, { installationPartnerId: partnerA });
+    expect((await call("POST", `/projects/${other}/appointments`, { type: "installation", date: addDays(todayIso(), 1), technicianId: techB, startMinute: 480 })).json().error.code).toBe("partner_mismatch");
 
-    // Automatisch: status → schouw ingepland → aanbetalingsfactuur met vervaldatum 2 dagen vóór de schouw
+    // Automatisch: status → installatie ingepland → aanbetalingsfactuur met vervaldatum 2 dagen vóór de installatie
     await flush();
-    expect(await statusKey(projectId)).toBe("schouw_ingepland");
+    expect(await statusKey(projectId)).toBe("installatie_ingepland");
     const [deposit] = (await call("GET", `/invoices?projectId=${projectId}`)).json();
     expect(deposit.type).toBe("deposit");
     expect(deposit.dueDate).toBe(addDays(todayIso(), 1));
@@ -173,71 +178,35 @@ describe("planning en partnerportaal", () => {
     await flush();
     expect(await statusKey(projectId)).toBe("aanbetaling_ontvangen");
 
-    // Rapport kan pas op de dag zelf; voor de test verzetten we de schouw naar vandaag
-    expect((await call("POST", `/partner/appointments/${appt.json().id}/report`, { positive: true, data: {} }, partnerAHeaders)).json().error.code).toBe("too_early");
-    await call("POST", `/appointments/${appt.json().id}/cancel`, { reason: "Verzet naar vandaag", notifyCustomer: false });
-    const today = (await call("POST", `/projects/${projectId}/appointments`, { type: "survey", date: todayIso(), technicianId: techA, startMinute: 840 })).json();
-    // Niet de eerste klus van de dag: tijdvak van 2 uur als schatting
-    expect(mail.sent.at(-1)!.text).toContain("tussen 13:00 en 15:00 uur");
+    // Rapport kan pas op de dag zelf
+    const id = appt.json().id as string;
+    expect((await call("POST", `/partner/appointments/${id}/report`, { positive: true, data: {} }, partnerAHeaders)).json().error.code).toBe("too_early");
+    // "Tijd vooruit": de installatie is vandaag
+    await ctx.db.update(appointments).set({ date: todayIso() }).where(eq(appointments.id, id));
 
-    // Foto uploaden: alleen echte afbeeldingen
-    expect((await call("POST", `/partner/appointments/${today.id}/files`, { filename: "x.txt", dataBase64: Buffer.from("hallo wereld").toString("base64") }, partnerAHeaders)).json().error.code).toBe("file_type");
-    const photo = await call("POST", `/partner/appointments/${today.id}/files`, { filename: "meterkast.jpg", dataBase64: JPEG }, partnerAHeaders);
+    // Foto's: alleen echte afbeeldingen; andere partner ziet ze niet
+    expect((await call("POST", `/partner/appointments/${id}/files`, { filename: "x.txt", dataBase64: Buffer.from("hallo wereld").toString("base64") }, partnerAHeaders)).json().error.code).toBe("file_type");
+    const photo = await call("POST", `/partner/appointments/${id}/files`, { filename: "meterkast.jpg", dataBase64: JPEG }, partnerAHeaders);
     expect(photo.statusCode, photo.body).toBe(201);
     expect((await call("GET", `/files/${photo.json().id}`, undefined, partnerBHeaders)).statusCode).toBe(404);
 
-    // Schouwrapport met meerwerk
-    const rep = await call("POST", `/partner/appointments/${today.id}/report`, { positive: true, data: { remarks: "Meterkast vol", extraWork: [{ productId: extraId, quantity: 1 }] } }, partnerAHeaders);
+    // Oplevering zonder handtekening: geweigerd; met handtekening: ingediend
+    expect((await call("POST", `/partner/appointments/${id}/report`, { positive: true, data: { serialNumbers: ["SN1"] } }, partnerAHeaders)).json().error.code).toBe("signature_required");
+    const rep = await signedReport(id, partnerAHeaders, { serialNumbers: ["SN1"] });
     expect(rep.statusCode, rep.body).toBe(200);
-    await flush();
-    expect(await statusKey(projectId)).toBe("schouw_uitgevoerd");
-
-    // Gecko keurt goed → meerwerk-offerte (concept) → versturen → klant accepteert
-    const pending = (await call("GET", "/reports?review=pending")).json();
-    const review = (await call("POST", `/reports/${pending[0].id}/review`, { approve: true })).json();
-    expect(review.extraWorkQuoteId).toBeTruthy();
-    const xq = (await call("GET", `/quotes/${review.extraWorkQuoteId}`)).json();
-    expect(xq.kind).toBe("extra_work");
-    expect(xq.totals.subtotalCents).toBe(35_000);
-    await call("POST", `/quotes/${xq.id}/send`);
-    await flush();
-    expect(await statusKey(projectId)).toBe("meerwerk_akkoord");
-    await call("POST", `/quotes/${xq.id}/accept`, { acceptedByName: "Keten", method: "email" });
-    await flush();
-    expect(await statusKey(projectId)).toBe("installatie_inplannen");
-
-    // Installatie: zelfde partner verplicht, 2 dagen
-    expect((await call("POST", `/projects/${projectId}/appointments`, { type: "installation", date: addDays(todayIso(), 1), technicianId: techB, startMinute: 480 })).json().error.code).toBe("partner_mismatch");
-    // Vandaag staat de schouw om 14:00 → een installatie van 6 uur past niet meer → vanaf morgen, 2 dagen
-    const instSlots = (await call("GET", `/planning/slots?projectId=${projectId}&type=installation`)).json().slots;
-    expect(instSlots[0]).toMatchObject({ date: addDays(todayIso(), 1), startMinute: 480, time: "08:00–14:00", days: 2 });
-    const inst = (await call("POST", `/projects/${projectId}/appointments`, { type: "installation", date: addDays(todayIso(), 1), technicianId: techA, startMinute: 480 })).json();
-    expect(inst.days).toBe(2);
-    expect(inst.durationMinutes).toBe(360);
-    await flush();
-    expect(await statusKey(projectId)).toBe("installatie_ingepland");
-
-    // "Tijd vooruit": de installatie heeft plaatsgevonden (rapport kan pas op/na de afspraakdatum)
-    await ctx.db.update(appointments).set({ date: todayIso() }).where(eq(appointments.id, inst.id));
-
-    // Oplevering zonder handtekening: geweigerd
-    expect((await call("POST", `/partner/appointments/${inst.id}/report`, { positive: true, data: { serialNumbers: ["SN1"] } }, partnerAHeaders)).json().error.code).toBe("signature_required");
-    const sig = (await call("POST", `/partner/appointments/${inst.id}/files`, { filename: "handtekening.jpg", dataBase64: JPEG }, partnerAHeaders)).json();
-    await call("POST", `/partner/appointments/${inst.id}/report`, { positive: true, data: { serialNumbers: ["SN1"] }, customerSignedName: "Keten", customerSignatureFileId: sig.id }, partnerAHeaders);
     await flush();
     expect(await statusKey(projectId)).toBe("oplevering_controle");
 
-    const pending2 = (await call("GET", `/reports?review=pending&projectId=${projectId}`)).json();
-    await call("POST", `/reports/${pending2[0].id}/review`, { approve: true });
+    const pending = (await call("GET", `/reports?review=pending&projectId=${projectId}`)).json();
+    await call("POST", `/reports/${pending[0].id}/review`, { approve: true });
     await flush();
     expect(await statusKey(projectId)).toBe("eindfactuur_open");
 
-    // Eindfactuur: offerte + meerwerk − aanbetaling
+    // Eindfactuur: offerte − aanbetaling
     const invoices = (await call("GET", `/invoices?projectId=${projectId}`)).json();
     const final = invoices.find((i: { type: string }) => i.type === "final");
     const detailFinal = (await call("GET", `/invoices/${final.id}`)).json();
-    expect(detailFinal.subtotalCents).toBe(1_000_000 + 35_000 - 700_000);
-    expect(detailFinal.lines.some((l: { description: string }) => l.description.startsWith("Meerwerk:"))).toBe(true);
+    expect(detailFinal.subtotalCents).toBe(1_000_000 - 700_000);
     // Eindfactuur betaald → afgerond
     await call("POST", `/invoices/${final.id}/payments`, { amountCents: detailFinal.totalCents, method: "bank_transfer" });
     await flush();
@@ -245,21 +214,21 @@ describe("planning en partnerportaal", () => {
   });
 
   it("afgekeurd rapport moet opnieuw worden ingediend", async () => {
-    const projectId = await projectReadyForSurvey("Afkeur");
+    const projectId = await projectReady("Afkeur");
     await call("PUT", `/planning/partner-regions/${partnerB}`, { regionIds: [regionId] });
-    await call("PUT", "/planning/availability", { partnerId: partnerB, technicianId: techB, changes: [{ date: todayIso(), part: "08", available: true }] });
-    const a = (await call("POST", `/projects/${projectId}/appointments`, { type: "survey", date: todayIso(), technicianId: techB, startMinute: 480 })).json();
-    await call("POST", `/partner/appointments/${a.id}/report`, { positive: true, data: { remarks: "kort" } }, partnerBHeaders);
+    await call("PUT", "/planning/availability", { partnerId: partnerB, technicianId: techB, changes: [0, 1].flatMap((d) => ALL.map((part) => ({ date: addDays(todayIso(), d), part, available: true }))) });
+    const a = (await call("POST", `/projects/${projectId}/appointments`, { type: "installation", date: todayIso(), technicianId: techB, startMinute: 480 })).json();
+    expect((await signedReport(a.id, partnerBHeaders, { remarks: "kort" })).statusCode).toBe(200);
     const [r] = (await call("GET", `/reports?review=pending&projectId=${projectId}`)).json();
     await call("POST", `/reports/${r.id}/review`, { approve: false, note: "Foto's van de meterkast ontbreken" });
-    const again = await call("POST", `/partner/appointments/${a.id}/report`, { positive: true, data: { remarks: "met foto's" } }, partnerBHeaders);
+    const again = await signedReport(a.id, partnerBHeaders, { remarks: "met foto's" });
     expect(again.statusCode, again.body).toBe(200);
   });
 
-  it("signaleert onbetaalde aanbetaling bij geplande schouw; no-show geeft €250 boete", async () => {
-    const projectId = await projectReadyForSurvey("Signaal");
-    await call("PUT", "/planning/availability", { partnerId: partnerB, technicianId: techB, changes: [{ date: addDays(todayIso(), 2), part: "08", available: true }] });
-    const a = (await call("POST", `/projects/${projectId}/appointments`, { type: "survey", date: addDays(todayIso(), 2), technicianId: techB, startMinute: 480 })).json();
+  it("signaleert onbetaalde aanbetaling bij geplande installatie; no-show geeft €250 boete", async () => {
+    const projectId = await projectReady("Signaal");
+    await call("PUT", "/planning/availability", { partnerId: partnerB, technicianId: techB, changes: [2, 3].flatMap((d) => ALL.map((part) => ({ date: addDays(todayIso(), d), part, available: true }))) });
+    const a = (await call("POST", `/projects/${projectId}/appointments`, { type: "installation", date: addDays(todayIso(), 2), technicianId: techB, startMinute: 480 })).json();
     await flush();
     const listed = (await call("GET", `/appointments?projectId=${projectId}`)).json();
     expect(listed[0].depositUnpaid).toBe(true);
@@ -279,11 +248,12 @@ describe("planning en partnerportaal", () => {
   });
 
   it("bezet blok kan niet uit; postcode buiten regio geeft melding", async () => {
-    const res = await call("PUT", "/partner/availability", { technicianId: techA, changes: [{ date: todayIso(), part: "14", available: false }] }, partnerAHeaders);
+    // De installatie uit de keten staat (na "tijd vooruit") vandaag 08:00–14:00 bij monteur A
+    const res = await call("PUT", "/partner/availability", { technicianId: techA, changes: [{ date: todayIso(), part: "08", available: false }] }, partnerAHeaders);
     expect(res.json().error?.code, res.body).toBe("block_in_use");
-    const outside = await projectReadyForSurvey("Buiten", "9999ZZ");
+    const outside = await projectReady("Buiten", "9999ZZ");
     // Met de 200 kaartgebieden valt elk adres in een regio; zonder partner in dat gebied volgt een duidelijke melding
-    expect((await call("GET", `/planning/slots?projectId=${outside}&type=survey`)).json().message).toContain("werkt in deze regio");
+    expect((await call("GET", `/planning/slots?projectId=${outside}&type=installation`)).json().message).toContain("werkt in deze regio");
   });
 });
 

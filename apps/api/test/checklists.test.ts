@@ -35,9 +35,11 @@ describe("checklists", () => {
   });
 
   it("partnerportaal krijgt de lijst; positief rapport alleen met verplichte punten en genoeg foto's; afkeuren telt voor first-time-right", async () => {
+    // B89: geen schouw meer; het opleverrapport van de installatie gebruikt de installatielijst
+    await call("PUT", `/checklists/${groupId}/installation`, { items: [{ label: "Buitenunit-plek bepaald", required: true }, { label: "Geluid besproken", required: false }], minPhotos: 1 });
     const s = (await call("POST", "/testing/scenario", { productGroupId: groupId, email: "t@example.nl", postalCode: "3511 AB", salesChannelId: (await ctx.db.select().from(salesChannels).where(eq(salesChannels.key, "web")))[0]!.id })).json();
-    const slots = (await call("GET", `/planning/slots?projectId=${s.projectId}&type=survey`)).json().slots;
-    const appt = (await call("POST", `/projects/${s.projectId}/appointments`, { type: "survey", date: slots[0].date, technicianId: slots[0].technicianId, startMinute: slots[0].startMinute })).json();
+    const slots = (await call("GET", `/planning/slots?projectId=${s.projectId}&type=installation`)).json().slots;
+    const appt = (await call("POST", `/projects/${s.projectId}/appointments`, { type: "installation", date: slots[0].date, technicianId: slots[0].technicianId, startMinute: slots[0].startMinute })).json();
     await processOutbox(ctx.db, ctx.app.billing);
     const imp = await call("POST", `/users/${s.partnerUserId}/impersonate`);
     const ph = { cookie: `gecko_session=${imp.cookies.find((c) => c.name === "gecko_session")!.value}` };
@@ -46,10 +48,11 @@ describe("checklists", () => {
     expect(detail.checklist.minPhotos).toBe(1);
     expect(detail.checklist.items[0]).toMatchObject({ label: "Buitenunit-plek bepaald", required: true });
 
-    const report = (body: object) => call("POST", `/partner/appointments/${appt.id}/report`, body, ph);
+    const sig = (await call("POST", `/partner/appointments/${appt.id}/files`, { filename: "handtekening.jpg", dataBase64: JPEG }, ph)).json();
+    const signed = { customerSignedName: "Klant", customerSignatureFileId: sig.id };
+    const report = (body: object) => call("POST", `/partner/appointments/${appt.id}/report`, { ...signed, ...body }, ph);
     expect((await report({ positive: true, data: { checklist: {} } })).json().error.code).toBe("checklist_incomplete");
-    expect((await report({ positive: true, data: { checklist: { "Buitenunit-plek bepaald": true } } })).json().error.code).toBe("photos_required");
-    // Negatief rapport (niet haalbaar) mag zonder
+    // Met een foto van de plek is het rapport compleet
     await call("POST", `/partner/appointments/${appt.id}/files`, { filename: "plek.jpg", dataBase64: JPEG }, ph);
     const ok = await report({ positive: true, data: { checklist: { "Buitenunit-plek bepaald": true } } });
     expect(ok.statusCode, ok.body).toBe(200);

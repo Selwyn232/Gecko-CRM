@@ -36,9 +36,8 @@ type Editing =
 /** Statussen uit de standaard-klantreis waarbij de klant al via een ander bericht wordt geïnformeerd. */
 const COVERED_ELSEWHERE: Record<string, string> = {
   order_getekend: "Klant krijgt al de bevestiging van de offerte",
-  schouw_ingepland: "Klant krijgt al 'Schouw ingepland' en de aanbetalingsfactuur",
+  installatie_ingepland: "Klant krijgt al 'Installatie ingepland' en de aanbetalingsfactuur",
   meerwerk_akkoord: "Klant krijgt al de meerwerk-offerte",
-  installatie_ingepland: "Klant krijgt al 'Installatie ingepland'",
   eindfactuur_open: "Klant krijgt al de eindfactuur",
 };
 
@@ -65,7 +64,7 @@ export function MessagesPage() {
       <div className="card flush">
         <div style={{ padding: "16px 20px 8px" }}>
           <h2 style={{ margin: 0 }}>Afspraken</h2>
-          <p className="muted" style={{ margin: "4px 0 0", fontSize: 13 }}>Gaan naar de klant bij het inplannen, verzetten of annuleren van een schouw of installatie, en de dag ervoor.</p>
+          <p className="muted" style={{ margin: "4px 0 0", fontSize: 13 }}>Gaan naar de klant bij het inplannen, verzetten of annuleren van een installatie, de dag ervoor, en als de monteur onderweg is.</p>
         </div>
         <table>
           <thead><tr><th>Bericht</th><th>Wanneer</th><th>Onderwerp</th><th>Verstuurd</th></tr></thead>

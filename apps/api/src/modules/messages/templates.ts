@@ -106,23 +106,12 @@ export const FIXED_KEYS = Object.keys(FIXED_MESSAGES) as FixedMessageKey[];
  * Statussen die al een eigen e-mail hebben (offertebevestiging, afspraak, meerwerk-offerte, factuur) staan hier niet.
  */
 export const DEFAULT_STATUS_MESSAGES: Record<string, { subject: string; body: string; isActive: boolean }> = {
-  schouw_inplannen: {
-    isActive: true,
-    subject: "We plannen uw schouw in",
-    body: `Beste {naam},
-
-Bedankt voor uw opdracht voor een {productgroep}. De eerste stap is de schouw: een installateur komt bij u langs om de situatie te bekijken.
-
-Wij plannen de schouw nu in. U ontvangt binnen enkele werkdagen een e-mail met de datum.
-
-Uw projectnummer is {projectnummer}.`,
-  },
   wacht_financiering: {
     isActive: false,
     subject: "Wij wachten op uw financiering",
     body: `Beste {naam},
 
-Wij hebben uw opdracht voor een {productgroep} ontvangen. Zodra uw financiering rond is, plannen wij de schouw in.
+Wij hebben uw opdracht voor een {productgroep} ontvangen. Zodra uw financiering rond is, plannen wij de installatie in.
 
 Uw projectnummer is {projectnummer}.`,
   },
@@ -131,14 +120,14 @@ Uw projectnummer is {projectnummer}.`,
     subject: "Uw aanbetaling is ontvangen",
     body: `Beste {naam},
 
-Wij hebben uw aanbetaling ontvangen, dank u wel. De schouw gaat door zoals gepland.`,
+Wij hebben uw aanbetaling ontvangen, dank u wel. De installatie gaat door zoals gepland.`,
   },
   installatie_inplannen: {
     isActive: true,
     subject: "We plannen uw installatie in",
     body: `Beste {naam},
 
-De schouw is afgerond en goedgekeurd. Wij plannen nu de installatie van uw {productgroep} in. U ontvangt hierover binnenkort een e-mail met de datum.`,
+Wij plannen de installatie van uw {productgroep} in. U ontvangt hierover binnenkort een e-mail met de datum.`,
   },
   oplevering_controle: {
     isActive: true,

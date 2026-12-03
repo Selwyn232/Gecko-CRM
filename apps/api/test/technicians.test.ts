@@ -68,20 +68,20 @@ describe("monteursportaal", () => {
     expect(list.filter((t: { isTechnician: boolean }) => t.isTechnician)).toHaveLength(2);
     const jan = added.json().id as string;
     const date = addDays(todayIso(), 1);
-    await call("PUT", "/partner/availability", { technicianId: jan, changes: ["08", "10"].map((part) => ({ date, part, available: true })) }, partner);
+    await call("PUT", "/partner/availability", { technicianId: jan, changes: ["08", "10", "12"].map((part) => ({ date, part, available: true })) }, partner);
 
-    // Planner plant de schouw bij Jan om 08:00
-    const slots = (await call("GET", `/planning/slots?projectId=${s.projectId}&type=survey`)).json().slots;
+    // Planner plant de installatie (6 uur) bij Jan om 08:00
+    const slots = (await call("GET", `/planning/slots?projectId=${s.projectId}&type=installation`)).json().slots;
     const janSlot = slots.find((x: { technicianId: string; date: string }) => x.technicianId === jan && x.date === date);
     expect(janSlot).toMatchObject({ startMinute: 480, technicianName: "Jan Monteur" });
-    const appt = (await call("POST", `/projects/${s.projectId}/appointments`, { type: "survey", date, technicianId: jan, startMinute: 480 })).json();
+    const appt = (await call("POST", `/projects/${s.projectId}/appointments`, { type: "installation", date, technicianId: jan, startMinute: 480 })).json();
 
     // Jan heeft alleen monteursrechten
     const janH = await loginAs(jan);
     expect((await call("GET", "/partner/technicians", undefined, janH)).statusCode).toBe(403);
     const day = (await call("GET", `/technician/day?date=${date}`, undefined, janH)).json();
     expect(day).toHaveLength(1);
-    expect(day[0]).toMatchObject({ id: appt.id, time: "08:00–10:00", customerName: expect.stringContaining("Klant") });
+    expect(day[0]).toMatchObject({ id: appt.id, time: "08:00–14:00", customerName: expect.stringContaining("Klant") });
     expect((await call("GET", `/partner/appointments/${appt.id}`, undefined, janH)).statusCode).toBe(200);
     // Beheeraccount van de installateur is geen monteur; de testmonteur ziet deze klus niet en geen beheer
     const [admin] = await ctx.db.select().from(users).where(eq(users.id, s.partnerUserId));
@@ -108,8 +108,10 @@ describe("monteursportaal", () => {
     await call("POST", "/technician/location", { lat: 52.1, lng: 5.1, accuracy: 15 }, janH);
     expect((await ctx.db.select().from(technicianLocations).where(eq(technicianLocations.technicianUserId, jan))).length).toBeGreaterThanOrEqual(0);
     expect((await call("POST", `/technician/appointments/${appt.id}/check-in`, null, testTech)).statusCode).toBe(404);
-    // Afmelden = opleveren met het rapport
-    const rep = await call("POST", `/partner/appointments/${appt.id}/report`, { positive: true, data: { remarks: "klaar" } }, janH);
+    // Afmelden = opleveren met het rapport (met handtekening van de klant)
+    const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]).toString("base64");
+    const sig = (await call("POST", `/partner/appointments/${appt.id}/files`, { filename: "handtekening.jpg", dataBase64: JPEG }, janH)).json();
+    const rep = await call("POST", `/partner/appointments/${appt.id}/report`, { positive: true, data: { remarks: "klaar" }, customerSignedName: "Klant", customerSignatureFileId: sig.id }, janH);
     expect(rep.statusCode, rep.body).toBe(200);
     const after = (await call("GET", `/technician/day?date=${date}`, undefined, janH)).json();
     expect(after[0].status).toBe("completed");

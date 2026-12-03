@@ -90,7 +90,6 @@ export function JourneysPage() {
             {usingStandard.map((c) => (
               <optgroup key={c.id} label={c.name}>
                 <option value={`${c.id}|copy`}>{c.name}: kopie van de standaard</option>
-                <option value={`${c.id}|no_survey`}>{c.name}: zonder schouw (direct installatie inplannen)</option>
               </optgroup>
             ))}
           </select>

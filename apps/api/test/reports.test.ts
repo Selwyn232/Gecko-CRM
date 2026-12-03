@@ -31,8 +31,8 @@ beforeAll(async () => {
   projectId = (await api("POST", `/quotes/${q.id}/accept`, { acceptedByName: "R", method: "email" })).json().projectId;
   // Twee statuswissels; de eerste "20 dagen geleden"
   const journey = (await api("GET", `/journeys/${groupId}`)).json() as { id: string; key: string }[];
-  await api("POST", `/projects/${projectId}/status`, { toStatusId: journey.find((s) => s.key === "schouw_inplannen")!.id });
-  // Start 21 dagen geleden, wissel naar "Schouw in te plannen" 20 dagen geleden (elk een eigen tijdstip).
+  await api("POST", `/projects/${projectId}/status`, { toStatusId: journey.find((s) => s.key === "installatie_inplannen")!.id });
+  // Start 21 dagen geleden, wissel naar "Installatie in te plannen" 20 dagen geleden (elk een eigen tijdstip).
   await ctx.db.execute(sql`UPDATE project_status_history SET changed_at = now() - interval '21 days' WHERE project_id = ${projectId} AND from_status_id IS NULL`);
   await ctx.db.execute(sql`UPDATE project_status_history SET changed_at = now() - interval '20 days' WHERE project_id = ${projectId} AND from_status_id IS NOT NULL`);
   await ctx.db.update(projects).set({ statusChangedAt: sql`now() - interval '20 days'` }).where(eq(projects.id, projectId));
@@ -49,7 +49,7 @@ describe("rapportages", () => {
     const group = r.leadTimes.find((g: { productGroup: { id: string } }) => g.productGroup.id === groupId);
     const start = group.statuses.find((s: { name: string }) => s.name === "Offerte getekend");
     expect(start.done).toBe(1);
-    const now = group.statuses.find((s: { name: string }) => s.name === "Schouw in te plannen");
+    const now = group.statuses.find((s: { name: string }) => s.name === "Installatie in te plannen");
     expect(now.current).toBe(1);
     expect(now.currentAvgDays).toBeGreaterThan(19);
     // Statussen zonder projecten tellen niet als "nu in status"
@@ -92,7 +92,7 @@ describe("rapportages", () => {
     await ctx.db.execute(sql`ALTER TABLE invoices ENABLE TRIGGER invoices_protect_finalized`);
     const w = (await api("GET", "/work")).json();
     const keys = w.sections.map((s: { key: string }) => s.key);
-    expect(keys).toEqual(expect.arrayContaining(["overdue", "stuck", "toplan-survey"]));
+    expect(keys).toEqual(expect.arrayContaining(["overdue", "stuck", "toplan-installation"]));
     const overdue = w.sections.find((s: { key: string }) => s.key === "overdue");
     expect(overdue.items[0].label).toBe("Rapport");
     // Zonder rechten: niets

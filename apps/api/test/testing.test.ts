@@ -18,7 +18,7 @@ beforeAll(async () => {
 afterAll(async () => ctx.close());
 
 describe("testmodus en testscenario", () => {
-  it("scenario alleen in testmodus; daarna schouw vandaag plannen en direct rapporteren", async () => {
+  it("scenario alleen in testmodus; daarna installatie vandaag plannen en direct opleveren", async () => {
     const groupId = (await ctx.db.select().from(productGroups).where(eq(productGroups.key, "zonnepanelen")))[0]!.id;
     const channelId = (await ctx.db.select().from(salesChannels).where(eq(salesChannels.key, "web")))[0]!.id;
     const body = { productGroupId: groupId, email: "tester@example.nl", postalCode: "3511 AB" };
@@ -32,7 +32,7 @@ describe("testmodus en testscenario", () => {
     const res = await call("POST", "/testing/scenario", body);
     expect(res.statusCode, res.body).toBe(201);
     const s = res.json();
-    expect((await call("GET", `/projects/${s.projectId}`)).json().status.key).toBe("schouw_inplannen");
+    expect((await call("GET", `/projects/${s.projectId}`)).json().status.key).toBe("order_getekend");
     // Standaard via "Greenteam (test)": testadviseur, fee en akkoordmails naar het testadres
     expect(s).toMatchObject({ salesChannelName: "Greenteam (test)", feeBasisPoints: 1000 });
     const quote = (await call("GET", `/quotes/${s.quoteId}`)).json();
@@ -44,14 +44,17 @@ describe("testmodus en testscenario", () => {
     expect(realGt!.feeBasisPoints).toBeNull();
 
     // In testmodus: vandaag plannen (zonder voorlooptijd) en direct rapport indienen
-    const slots = (await call("GET", `/planning/slots?projectId=${s.projectId}&type=survey`)).json().slots;
+    const slots = (await call("GET", `/planning/slots?projectId=${s.projectId}&type=installation`)).json().slots;
     expect(slots[0]).toMatchObject({ date: todayIso(), partnerId: s.partnerId });
-    const appt = (await call("POST", `/projects/${s.projectId}/appointments`, { type: "survey", date: slots[3].date, technicianId: slots[3].technicianId, startMinute: slots[3].startMinute })).json();
+    const appt = (await call("POST", `/projects/${s.projectId}/appointments`, { type: "installation", date: slots[3].date, technicianId: slots[3].technicianId, startMinute: slots[3].startMinute })).json();
     await processOutbox(ctx.db, ctx.app.billing);
     // Rapport als de testinstallateur (via inloggen-als) — ook als de afspraak pas later is
     const imp = await ctx.app.inject({ method: "POST", url: `/api/users/${s.partnerUserId}/impersonate`, headers: h });
     const cookie = imp.cookies.find((c) => c.name === "gecko_session")!.value;
-    const rep = await call("POST", `/partner/appointments/${appt.id}/report`, { positive: true, data: { remarks: "test" } }, { cookie: `gecko_session=${cookie}` });
+    const ph = { cookie: `gecko_session=${cookie}` };
+    const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]).toString("base64");
+    const sig = (await call("POST", `/partner/appointments/${appt.id}/files`, { filename: "handtekening.jpg", dataBase64: JPEG }, ph)).json();
+    const rep = await call("POST", `/partner/appointments/${appt.id}/report`, { positive: true, data: { remarks: "test" }, customerSignedName: "Test", customerSignatureFileId: sig.id }, ph);
     expect(rep.statusCode, rep.body).toBe(200);
 
     // Tweede scenario hergebruikt dezelfde testinstallateur

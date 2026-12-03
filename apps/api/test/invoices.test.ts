@@ -71,9 +71,9 @@ describe("WIK-incassokosten", () => {
 });
 
 describe("facturatie", () => {
-  it("status 'schouw ingepland' maakt en verstuurt automatisch de aanbetalingsfactuur (70%)", async () => {
+  it("status 'installatie ingepland' maakt en verstuurt automatisch de aanbetalingsfactuur (70%)", async () => {
     const { projectId } = await acceptedProject("Aanbetaling");
-    await moveTo(projectId, "schouw_inplannen", "schouw_ingepland");
+    await moveTo(projectId, "installatie_inplannen", "installatie_ingepland");
     await processOutbox(ctx.db, ctx.app.billing);
     await processOutbox(ctx.db, ctx.app.billing); // tweede keer: geen dubbele factuur
 

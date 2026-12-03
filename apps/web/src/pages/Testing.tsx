@@ -64,13 +64,13 @@ export function TestingPage() {
 
   return (
     <>
-      <PageHead title="Testen" sub="Doorloop het hele proces — offerte, schouw, aanbetaling, rapport, meerwerk, installatie, oplevering, eindfactuur en selfbilling met akkoord — met een testklant, Greenteam (test) en testinstallateur." />
+      <PageHead title="Testen" sub="Doorloop het hele proces — offerte, installatie inplannen, aanbetaling, oplevering, eindfactuur en selfbilling met akkoord — met een testklant, Greenteam (test) en testinstallateur." />
 
       <div className="card">
         <div className="row" style={{ justifyContent: "space-between" }}>
           <div>
             <h2 style={{ margin: 0 }}>Testmodus {on ? <span className="badge" style={{ background: "#7c3aed", color: "#fff" }}>AAN</span> : <span className="badge">UIT</span>}</h2>
-            <p className="muted" style={{ margin: "4px 0 0" }}>Aan: schouw en installatie kunnen vandaag al worden ingepland en de installateur kan het rapport direct indienen.</p>
+            <p className="muted" style={{ margin: "4px 0 0" }}>Aan: installaties kunnen vandaag al worden ingepland en de installateur kan het rapport direct indienen.</p>
           </div>
           <button className={`btn ${on ? "" : "primary"}`} onClick={() => toggle.mutate(!on)}>{on ? "Testmodus uitzetten" : "Testmodus aanzetten"}</button>
         </div>
@@ -80,7 +80,7 @@ export function TestingPage() {
       <div className="card">
         <h2>1. Testscenario aanmaken</h2>
         <p className="muted" style={{ fontSize: 13 }}>
-          Maakt een testklant met een geaccepteerde offerte en een project dat klaarstaat voor de schouw, plus de <strong>Testinstallateur (test)</strong> met werkgebied, beschikbaarheid voor de komende 14 dagen en een partnertarief. Standaard verkocht via <strong>Greenteam (test)</strong>: een testkopie met testadviseur en fee, zodat je ook de selfbilling kunt testen zonder de echte Greenteam aan te passen. Alle e-mails — ook de akkoordmails van de selfbilling — gaan naar het adres hieronder.
+          Maakt een testklant met een geaccepteerde offerte en een project dat klaarstaat om de installatie in te plannen, plus de <strong>Testinstallateur (test)</strong> met werkgebied, beschikbaarheid voor de komende 14 dagen en een partnertarief. Standaard verkocht via <strong>Greenteam (test)</strong>: een testkopie met testadviseur en fee, zodat je ook de selfbilling kunt testen zonder de echte Greenteam aan te passen. Alle e-mails — ook de akkoordmails van de selfbilling — gaan naar het adres hieronder.
         </p>
         <ErrorBox error={create.error} />
         <div className="grid-2">
@@ -108,24 +108,12 @@ export function TestingPage() {
           <p className="muted" style={{ fontSize: 13 }}>Testproject in gebied <strong>{scenario.regionName}</strong>{scenario.salesChannelName && <>, verkocht via <strong>{scenario.salesChannelName}</strong>{scenario.feeBasisPoints != null && <> ({scenario.feeBasisPoints / 100}% fee)</>}</>}. Volg de stappen; als installateur werk je via <em>Inloggen als</em> (gele balk bovenin om terug te keren).</p>
           <ol className="steps">
             <li>
-              <div><div className="who">Planner</div><strong>Schouw inplannen</strong><div className="muted">Op het project bij Afspraken → Schouw plannen. Kies een moment van Monteur Test (testinstallateur). Daarna gaat automatisch de aanbetalingsfactuur uit.</div></div>
+              <div><div className="who">Planner</div><strong>Installatie inplannen</strong><div className="muted">Op het project bij Afspraken → Installatie plannen. Kies een moment van Monteur Test (testinstallateur). Daarna gaat automatisch de aanbetalingsfactuur uit.</div></div>
               <Link className="btn small" to={`/projecten/${scenario.projectId}`}>Naar project</Link>
             </li>
             <li>
-              <div><div className="who">Klant</div><strong>Aanbetaling betalen</strong><div className="muted">Open de factuur (op het project) → Opnieuw versturen → betaallink → testbetaling "geslaagd". Of registreer een betaling. Project gaat naar "Aanbetaling ontvangen".</div></div>
+              <div><div className="who">Klant</div><strong>Aanbetaling betalen</strong><div className="muted">Open de factuur (op het project) → Opnieuw versturen → betaallink → testbetaling "geslaagd". Of registreer een betaling. Project gaat naar "Installatie ingepland — aanbetaling ontvangen".</div></div>
               <Link className="btn small" to={`/projecten/${scenario.projectId}`}>Naar project</Link>
-            </li>
-            <li>
-              <div><div className="who">Monteur</div><strong>Schouwrapport indienen</strong><div className="muted">Mijn dag → Ik vertrek → Aangekomen → Details / opleveren → foto's, checklist en eventueel meerwerk → Rapport indienen.</div></div>
-              <button className="btn small primary" onClick={() => void impersonate("monteur")}>Inloggen als monteur</button>
-            </li>
-            <li>
-              <div><div className="who">Planner</div><strong>Schouwrapport beoordelen</strong><div className="muted">Planning → Rapporten. Met meerwerk ontstaat een meerwerk-offerte: definitief maken en versturen ter akkoord (de klant accepteert via de e-maillink).</div></div>
-              <Link className="btn small" to="/planning">Naar planning</Link>
-            </li>
-            <li>
-              <div><div className="who">Planner</div><strong>Installatie inplannen</strong><div className="muted">Planning → Installatie te plannen. 6 uur per dag bij dezelfde installateur; rijtijd wordt meegerekend.</div></div>
-              <Link className="btn small" to="/planning">Naar planning</Link>
             </li>
             <li>
               <div><div className="who">Monteur</div><strong>Opleverrapport met handtekening klant</strong><div className="muted">Mijn dag → de installatie → serienummers, foto's, en laat de "klant" tekenen in het tekenvlak.</div></div>

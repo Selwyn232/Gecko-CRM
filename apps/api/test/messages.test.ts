@@ -32,9 +32,12 @@ afterAll(async () => ctx.close());
 
 describe("klantberichten", () => {
   it("statuswissel stuurt het ingestelde bericht, één keer", async () => {
+    const project = (await call("GET", `/projects/${scenario.projectId}`)).json();
+    const next = project.nextStatuses.find((s: { key: string }) => s.key === "installatie_inplannen");
+    expect((await call("POST", `/projects/${scenario.projectId}/status`, { toStatusId: next.id })).statusCode).toBe(200);
     await processOutbox(ctx.db, ctx.app.billing);
     await processOutbox(ctx.db, ctx.app.billing);
-    const msgs = to("klant@example.nl").filter((m) => m.subject === "We plannen uw schouw in");
+    const msgs = to("klant@example.nl").filter((m) => m.subject === "We plannen uw installatie in");
     expect(msgs).toHaveLength(1);
     expect(msgs[0]!.text).toContain("thuisbatterij");
     expect(msgs[0]!.text).not.toMatch(/\{[a-z_]+\}/);
@@ -42,23 +45,23 @@ describe("klantberichten", () => {
 
   it("afspraak inplannen gebruikt het sjabloon; herinnering de dag ervoor, maar één keer", async () => {
     const tomorrow = addDays(todayIso(), 1);
-    const slots = (await call("GET", `/planning/slots?projectId=${scenario.projectId}&type=survey`)).json().slots as { date: string; startMinute: number; technicianId: string; partnerId: string }[];
+    const slots = (await call("GET", `/planning/slots?projectId=${scenario.projectId}&type=installation`)).json().slots as { date: string; startMinute: number; technicianId: string; partnerId: string }[];
     const slot = slots.find((s) => s.date === tomorrow)!;
-    const res = await call("POST", `/projects/${scenario.projectId}/appointments`, { type: "survey", date: slot.date, technicianId: slot.technicianId, startMinute: slot.startMinute });
+    const res = await call("POST", `/projects/${scenario.projectId}/appointments`, { type: "installation", date: slot.date, technicianId: slot.technicianId, startMinute: slot.startMinute });
     expect(res.statusCode, res.body).toBe(201);
-    expect(to("klant@example.nl").some((m) => m.subject.startsWith("Uw schouw is ingepland op"))).toBe(true);
+    expect(to("klant@example.nl").some((m) => m.subject.startsWith("Uw installatie is ingepland op"))).toBe(true);
 
     const noon = new Date(`${todayIso()}T12:00:00Z`);
     const early = new Date(`${todayIso()}T05:00:00Z`);
     expect((await sendAppointmentReminders(ctx.db, mail, early)).sent).toBe(0);
     expect((await sendAppointmentReminders(ctx.db, mail, noon)).sent).toBe(1);
     expect((await sendAppointmentReminders(ctx.db, mail, noon)).sent).toBe(0);
-    expect(to("klant@example.nl").filter((m) => m.subject === "Herinnering: morgen uw schouw")).toHaveLength(1);
+    expect(to("klant@example.nl").filter((m) => m.subject === "Herinnering: morgen de installatie van uw thuisbatterij")).toHaveLength(1);
   });
 
   it("beheer: aanpassen, uitzetten, onbekend invulveld, voorvertoning en klantkaart", async () => {
     const list = (await call("GET", "/message-templates")).json();
-    expect(list.fixed.map((f: { key: string }) => f.key)).toContain("appointment.reminder.survey");
+    expect(list.fixed.map((f: { key: string }) => f.key)).toContain("appointment.reminder.installation");
     const group = list.groups.find((g: { productGroup: { name: string } }) => g.productGroup.name.toLowerCase().includes("batterij"));
     const afgerond = group.statuses.find((s: { statusKey: string }) => s.statusKey === "afgerond");
     expect(afgerond.template).toMatchObject({ isActive: true });

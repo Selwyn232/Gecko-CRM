@@ -24,7 +24,7 @@ beforeAll(async () => {
   wp = groups.find((g) => g.key === "warmtepomp")!.id;
   bat = groups.find((g) => g.key === "thuisbatterij")!.id;
   channelId = (await ctx.db.select().from(salesChannels).where(eq(salesChannels.key, "web")))[0]!.id;
-  await call("PUT", "/settings/planning.survey_lead_days", { value: 0 });
+  await call("PUT", "/settings/planning.installation_lead_days", { value: 0 });
 });
 afterAll(() => ctx.close());
 
@@ -135,13 +135,13 @@ describe("installatiepartner per productgroep", () => {
   });
 
   it("planvoorstel voor een batterij toont alleen de batterijpartner", async () => {
-    const slots = (await call("GET", `/planning/slots?projectId=${batProject}&type=survey`)).json();
+    const slots = (await call("GET", `/planning/slots?projectId=${batProject}&type=installation`)).json();
     const partners = [...new Set(slots.slots.map((s: { partnerId: string }) => s.partnerId))];
     expect(partners).toEqual([samen]);
   });
 
   it("de warmtepomppartner kan niet worden ingepland of gekozen voor een batterijproject", async () => {
-    const plan = await call("POST", `/projects/${batProject}/appointments`, { type: "survey", date: todayIso(), technicianId: techOf[roke], startMinute: 480 });
+    const plan = await call("POST", `/projects/${batProject}/appointments`, { type: "installation", date: todayIso(), technicianId: techOf[roke], startMinute: 480 });
     expect(plan.json().error?.code).toBe("partner_wrong_group");
     expect(plan.json().error.message).toMatch(/Roke Group installeert geen thuisbatterij/);
     const set = await call("PATCH", `/projects/${batProject}`, { installationPartnerId: roke });
@@ -152,7 +152,7 @@ describe("installatiepartner per productgroep", () => {
   it("als geen partner de productgroep doet: duidelijke melding", async () => {
     await call("PATCH", `/organizations/${samen}`, { productGroupIds: [wp] });
     await call("PATCH", `/projects/${batProject}`, { installationPartnerId: null });
-    const slots = (await call("GET", `/planning/slots?projectId=${batProject}&type=survey`)).json();
+    const slots = (await call("GET", `/planning/slots?projectId=${batProject}&type=installation`)).json();
     expect(slots.slots).toHaveLength(0);
     expect(slots.message).toMatch(/installeert thuisbatterij/);
   });

@@ -35,9 +35,9 @@ beforeAll(async () => {
   await call("PUT", "/settings/test.mode", { value: true });
   await call("PUT", "/settings/quote.change_window_days", { value: 2 });
   scenario = (await call("POST", "/testing/scenario", { productGroupId: groupId, email: "Klant@Example.nl", postalCode: "3511 AB", salesChannelId: channelId })).json();
-  const slots = (await call("GET", `/planning/slots?projectId=${scenario.projectId}&type=survey`)).json().slots as { date: string; startMinute: number; technicianId: string; partnerId: string }[];
+  const slots = (await call("GET", `/planning/slots?projectId=${scenario.projectId}&type=installation`)).json().slots as { date: string; startMinute: number; technicianId: string; partnerId: string }[];
   const slot = slots.find((s) => s.date === addDays(todayIso(), 5))!;
-  appointmentId = (await call("POST", `/projects/${scenario.projectId}/appointments`, { type: "survey", date: slot.date, technicianId: slot.technicianId, startMinute: slot.startMinute })).json().id;
+  appointmentId = (await call("POST", `/projects/${scenario.projectId}/appointments`, { type: "installation", date: slot.date, technicianId: slot.technicianId, startMinute: slot.startMinute })).json().id;
   await processOutbox(ctx.db, ctx.app.billing); // aanbetalingsfactuur
 });
 afterAll(async () => ctx.close());
@@ -60,8 +60,9 @@ describe("klantportaal Mijn Gecko", () => {
     const o = (await call("GET", "/public/portal/overview", undefined, portal)).json();
     expect(o.projects).toHaveLength(1);
     const p = o.projects[0];
-    expect(p.phases).toContain("Schouw");
-    expect(p.appointments[0]).toMatchObject({ id: appointmentId, type: "survey", canReschedule: true });
+    expect(p.phases).toContain("Installatie");
+    expect(p.phases).not.toContain("Schouw");
+    expect(p.appointments[0]).toMatchObject({ id: appointmentId, type: "installation", canReschedule: true });
     expect(p.quotes[0]).toMatchObject({ status: "accepted", kind: "main" });
     const inv = p.invoices.find((i: { type: string }) => i.type === "deposit");
     expect(inv.outstandingCents).toBeGreaterThan(0);
@@ -95,7 +96,7 @@ describe("klantportaal Mijn Gecko", () => {
     const planned = o.projects[0].appointments.filter((a: { status: string }) => a.status === "planned");
     expect(planned).toHaveLength(1);
     expect(planned[0].date).toBe(target.date);
-    expect(mail.sent.at(-1)!.subject).toMatch(/schouw is ingepland/);
+    expect(mail.sent.at(-1)!.subject).toMatch(/installatie is ingepland/);
     // Binnen de termijn kan het niet meer
     await call("PUT", "/settings/quote.change_window_days", { value: 30 });
     expect((await call("GET", `/public/portal/appointments/${planned[0].id}/options`, undefined, portal)).json().error.code).toBe("too_late");

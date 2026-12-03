@@ -7,7 +7,7 @@ import { ErrorBox, Loading, PageHead } from "../components/ui";
 interface Checklist { items: { id?: string; label: string; required: boolean }[]; minPhotos: number }
 interface GroupChecklists { productGroup: { id: string; name: string; isActive: boolean }; survey: Checklist; installation: Checklist }
 
-const TYPES = { survey: "Schouwrapport", installation: "Opleverrapport" } as const;
+const TYPES = { installation: "Opleverrapport" } as const;
 
 export function ChecklistsPage() {
   const data = useQuery({ queryKey: ["checklists"], queryFn: () => api.get<GroupChecklists[]>("/checklists") });
@@ -21,7 +21,7 @@ export function ChecklistsPage() {
     <>
       <PageHead
         title="Checklists"
-        sub="Wat de installateur bij de schouw en de oplevering moet controleren, per productgroep. Verplichte punten en het minimum aantal foto's gelden bij een positief rapport."
+        sub="Wat de monteur bij de oplevering moet controleren, per productgroep. Verplichte punten en het minimum aantal foto's gelden bij een positief rapport."
       />
       <div className="tabs">
         {groups.map((x) => (
