@@ -21,6 +21,8 @@ const TARGET_LUMA = 150;
 
 /** Ovaal in het camerabeeld (als deel van de beeldbreedte/-hoogte van de zoeker, 3:4). */
 const GUIDE = { cx: 0.5, cy: 0.42, w: 0.44, h: 0.46 };
+/** Verhouding (neus − ogen) / (kin − ogen): te laag = camera onder het gezicht, te hoog = camera erboven. */
+const PITCH = { min: 0.3, max: 0.6 };
 
 type Vision = typeof import("@mediapipe/tasks-vision");
 type Landmarker = import("@mediapipe/tasks-vision").FaceLandmarker;
@@ -88,7 +90,20 @@ function compose(person: HTMLCanvasElement) {
   bg.addColorStop(1, "#e87700");
   oc.fillStyle = bg;
   oc.fillRect(0, 0, OUT, OUT);
+  // Zachte schaduw achter de persoon (diepte, zoals bij een studio-achtergrond).
+  oc.save();
+  oc.shadowColor = "rgba(110, 45, 0, 0.35)";
+  oc.shadowBlur = OUT * 0.05;
+  oc.shadowOffsetX = OUT * 0.012;
+  oc.shadowOffsetY = OUT * 0.018;
   oc.drawImage(person, 0, 0, OUT, OUT);
+  oc.restore();
+  // Lichte vignet naar de randen.
+  const vg = oc.createRadialGradient(OUT * 0.5, OUT * 0.45, OUT * 0.35, OUT * 0.5, OUT * 0.5, OUT * 0.75);
+  vg.addColorStop(0, "rgba(0,0,0,0)");
+  vg.addColorStop(1, "rgba(90,35,0,0.18)");
+  oc.fillStyle = vg;
+  oc.fillRect(0, 0, OUT, OUT);
   return out.toDataURL("image/jpeg", 0.9);
 }
 
@@ -112,7 +127,8 @@ async function professionalCutout(src: HTMLCanvasElement, bb: Box): Promise<stri
   const pc = person.getContext("2d", { willReadFrequently: true })!;
   pc.drawImage(img, 0, 0, OUT, OUT);
   // Belichting: bij Photoroom met studiobelichting niets meer doen; anders onze licht- en kleurcorrectie.
-  if (!r.relit) normalize(pc, pc, { x: OUT * FACE_X, y: OUT * FACE_Y, r: (OUT * FACE_HEIGHT) / 2 });
+  // Altijd dezelfde huidtint en helderheid (ook na de studiobelichting), zodat alle foto's gelijk ogen.
+  normalize(pc, pc, { x: OUT * FACE_X, y: OUT * FACE_Y, r: (OUT * FACE_HEIGHT) / 2 }, r.relit ? 0.6 : 1);
   return compose(person);
 }
 
@@ -194,7 +210,7 @@ function keepFaceRegion(md: ImageData, fx: number, fy: number) {
 }
 
 /** Helderheid naar een vast niveau (gemeten op het gezicht), milde witbalans, iets warmer en meer contrast. */
-function normalize(pc: CanvasRenderingContext2D, mc: CanvasRenderingContext2D, faceArea: { x: number; y: number; r: number }) {
+function normalize(pc: CanvasRenderingContext2D, mc: CanvasRenderingContext2D, faceArea: { x: number; y: number; r: number }, strength = 1) {
   const img = pc.getImageData(0, 0, OUT, OUT);
   const m = mc.getImageData(0, 0, OUT, OUT).data;
   const d = img.data;
@@ -212,11 +228,11 @@ function normalize(pc: CanvasRenderingContext2D, mc: CanvasRenderingContext2D, f
   const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
   // Witbalans op de huid: typische huidtint heeft r/g ≈ 1,25 en b/g ≈ 0,85. Voor 60% die kant op, hooguit 15%.
   const ar = fn ? fr / fn : sr / n, ag = fn ? fg / fn : sg / n, ab = fn ? fb / fn : sb / n;
-  const kr = clamp(1 + 0.6 * ((1.25 * ag) / ar - 1), 0.85, 1.15);
+  const kr = clamp(1 + 0.6 * strength * ((1.25 * ag) / ar - 1), 0.85, 1.15);
   const kg = 1;
-  const kb = clamp(1 + 0.6 * ((0.85 * ag) / ab - 1), 0.85, 1.15);
+  const kb = clamp(1 + 0.6 * strength * ((0.85 * ag) / ab - 1), 0.85, 1.15);
   if (fn && fl / fn < 45) throw new Error("Te donker. Zoek meer licht (bij voorkeur van voren) en probeer opnieuw.");
-  const gain = clamp(TARGET_LUMA / ((fn ? fl / fn : sl / n) || 1), 0.75, 1.6);
+  const gain = 1 + strength * (clamp(TARGET_LUMA / ((fn ? fl / fn : sl / n) || 1), 0.75, 1.6) - 1);
   const curve = new Uint8ClampedArray(256);
   for (let v = 0; v < 256; v++) {
     const t = v / 255;
@@ -290,6 +306,16 @@ export function SelfieCapture({ onSaved, onCancel }: { onSaved: () => void; onCa
                 if (!blink) setBlinked(true);
                 blink = true;
               }
+              // Houding: recht in de camera, camera op ooghoogte (uit de gezichtspunten).
+              const lm = faces[0]!;
+              const eyeL = lm[33]!, eyeR = lm[263]!, nose = lm[1]!, chin = lm[152]!;
+              const eyeMid = { x: (eyeL.x + eyeR.x) / 2, y: (eyeL.y + eyeR.y) / 2 };
+              const eyeDist = Math.hypot((eyeR.x - eyeL.x) * vw, (eyeR.y - eyeL.y) * vh) || 1;
+              const yaw = ((nose.x - eyeMid.x) * vw) / eyeDist;
+              const pitch = (nose.y - eyeMid.y) / ((chin.y - eyeMid.y) || 1);
+              (window as unknown as { __selfie?: unknown }).__selfie = { yaw, pitch };
+              const eyesOpen = eye("eyeBlinkLeft") < 0.2 && eye("eyeBlinkRight") < 0.2;
+              const smile = (eye("mouthSmileLeft") + eye("mouthSmileRight")) / 2;
               // Gespiegeld beeld: links/rechts voor de gebruiker omdraaien.
               const dx = 1 - fx - GUIDE.cx, dy = fy - GUIDE.cy;
               if (fh < GUIDE.h * 0.62) h = { ok: false, text: "Kom iets dichterbij" };
@@ -298,11 +324,16 @@ export function SelfieCapture({ onSaved, onCancel }: { onSaved: () => void; onCa
               else if (dx > 0.07) h = { ok: false, text: "Schuif iets naar links" };
               else if (dy < -0.07) h = { ok: false, text: "Iets lager" };
               else if (dy > 0.07) h = { ok: false, text: "Iets hoger" };
+              else if (Math.abs(yaw) > 0.14) h = { ok: false, text: "Kijk recht in de camera" };
+              else if (pitch < PITCH.min) h = { ok: false, text: "Houd de camera hoger, op ooghoogte" };
+              else if (pitch > PITCH.max) h = { ok: false, text: "Houd de camera iets lager" };
               else if (!blink) h = { ok: true, text: "Goed zo. Knipper nu met je ogen" };
-              else h = { ok: true, text: "Stil houden…" };
-              if (h.ok && blink && !closed) {
+              else if (!eyesOpen) h = { ok: true, text: "Ogen open…" };
+              else if (smile < 0.3) h = { ok: true, text: "En nu een glimlach 🙂" };
+              else h = { ok: true, text: "Mooi! Stil houden…" };
+              if (h.ok && blink && eyesOpen && smile >= 0.3) {
                 steadySince ||= performance.now();
-                if (performance.now() - steadySince > 900) {
+                if (performance.now() - steadySince > 600) {
                   stopped = true;
                   const c = document.createElement("canvas");
                   c.width = vw;
@@ -410,8 +441,9 @@ export function SelfieCapture({ onSaved, onCancel }: { onSaved: () => void; onCa
         </div>
       ) : (
         <ul className="selfie-tips">
-          <li>Hoofd in het ovaal, recht in de camera kijken</li>
-          <li>Goed licht van voren, geen pet of zonnebril</li>
+          <li>Camera op ooghoogte, arm gestrekt; hoofd in het ovaal</li>
+          <li>Licht van voren (gezicht naar een raam), geen pet of zonnebril</li>
+          <li>Knipper even en glimlach</li>
           <li>De foto wordt vanzelf gemaakt als alles klopt</li>
         </ul>
       )}
