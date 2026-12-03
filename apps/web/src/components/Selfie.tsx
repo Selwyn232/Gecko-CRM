@@ -20,7 +20,7 @@ const FACE_Y = 0.42;
 const TARGET_LUMA = 150;
 
 /** Ovaal in het camerabeeld (als deel van de beeldbreedte/-hoogte van de zoeker, 3:4). */
-const GUIDE = { cx: 0.5, cy: 0.44, w: 0.56, h: 0.56 };
+const GUIDE = { cx: 0.5, cy: 0.42, w: 0.44, h: 0.46 };
 
 type Vision = typeof import("@mediapipe/tasks-vision");
 type Landmarker = import("@mediapipe/tasks-vision").FaceLandmarker;
@@ -62,15 +62,30 @@ function landmarkBox(points: { x: number; y: number }[], w: number, h: number): 
 }
 
 /** Bewerkt een vastgelegd camerabeeld (canvas) met het gezichtskader tot de profielfoto in huisstijl. */
+/**
+ * Uitsnede in het camerabeeld (vierkant): gezicht op vaste plek en grootte, maar nooit buiten het beeld
+ * (anders ontstaan rechte randen). Past het niet, dan iets strakker ingezoomd en zo dicht mogelijk bij de vaste plek.
+ */
+function cropRegion(src: HTMLCanvasElement, bb: Box) {
+  let side = bb.height / FACE_HEIGHT;
+  side = Math.min(side, src.width, src.height);
+  const cx = bb.originX + bb.width / 2;
+  const cy = bb.originY + bb.height / 2;
+  const sx = Math.max(0, Math.min(src.width - side, cx - FACE_X * side));
+  const sy = Math.max(0, Math.min(src.height - side, cy - FACE_Y * side));
+  return { sx, sy, side };
+}
+
 /** Vaste Gecko-achtergrond met daarop de vrijstaande persoon. */
 function compose(person: HTMLCanvasElement) {
   const out = document.createElement("canvas");
   out.width = out.height = OUT;
   const oc = out.getContext("2d")!;
-  const bg = oc.createRadialGradient(OUT * 0.5, OUT * 0.38, OUT * 0.05, OUT * 0.5, OUT * 0.5, OUT * 0.75);
-  bg.addColorStop(0, "#fff3e3");
-  bg.addColorStop(0.55, "#ffd8a8");
-  bg.addColorStop(1, "#fbb46a");
+  // Oranje studio-achtergrond (Gecko-oranje): lichter achter het hoofd, dieper naar de randen.
+  const bg = oc.createRadialGradient(OUT * 0.5, OUT * 0.36, OUT * 0.04, OUT * 0.5, OUT * 0.48, OUT * 0.78);
+  bg.addColorStop(0, "#ffc06e");
+  bg.addColorStop(0.5, "#fc9a24");
+  bg.addColorStop(1, "#e87700");
   oc.fillStyle = bg;
   oc.fillRect(0, 0, OUT, OUT);
   oc.drawImage(person, 0, 0, OUT, OUT);
@@ -84,14 +99,10 @@ async function professionalCutout(src: HTMLCanvasElement, bb: Box): Promise<stri
   if (!(await cutoutProvider)) return null;
   // Portretuitsnede (hoofd en schouders) op hoge resolutie, met het gezicht al op de vaste plek.
   const SIZE = 1024;
-  const scale = (SIZE * FACE_HEIGHT) / bb.height;
+  const { sx, sy, side } = cropRegion(src, bb);
   const crop = document.createElement("canvas");
   crop.width = crop.height = SIZE;
-  const cc = crop.getContext("2d")!;
-  cc.fillStyle = "#808080";
-  cc.fillRect(0, 0, SIZE, SIZE);
-  cc.setTransform(scale, 0, 0, scale, SIZE * FACE_X - (bb.originX + bb.width / 2) * scale, SIZE * FACE_Y - (bb.originY + bb.height / 2) * scale);
-  cc.drawImage(src, 0, 0, src.width, src.height);
+  crop.getContext("2d")!.drawImage(src, sx, sy, side, side, 0, 0, SIZE, SIZE);
   const r = await api.post<{ dataUrl: string; relit: boolean }>("/auth/me/photo/cutout", { dataUrl: crop.toDataURL("image/jpeg", 0.92) });
   const img = new Image();
   img.src = r.dataUrl;
@@ -134,16 +145,11 @@ export async function processSelfie(src: HTMLCanvasElement, bb: Box): Promise<st
   msc.putImageData(md, 0, 0);
   for (const mask of cm) mask.close();
 
-  // Vaste uitsnede: gezicht altijd even groot en op dezelfde plek.
-  const scale = (OUT * FACE_HEIGHT) / bb.height;
-  const cx = bb.originX + bb.width / 2;
-  const cy = bb.originY + bb.height / 2;
-  const tx = OUT * FACE_X - cx * scale;
-  const ty = OUT * FACE_Y - cy * scale;
-  const place = (ctx: CanvasRenderingContext2D, img: CanvasImageSource) => {
-    ctx.setTransform(scale, 0, 0, scale, tx, ty);
-    ctx.drawImage(img, 0, 0, src.width, src.height);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // Vaste uitsnede: gezicht altijd even groot en op dezelfde plek, binnen het camerabeeld.
+  const { sx, sy, side } = cropRegion(src, bb);
+  const place = (ctx: CanvasRenderingContext2D, img: HTMLCanvasElement) => {
+    const kx = img.width / src.width, ky = img.height / src.height;
+    ctx.drawImage(img, sx * kx, sy * ky, side * kx, side * ky, 0, 0, OUT, OUT);
   };
 
   // Persoon, met licht en kleur gelijkgetrokken.

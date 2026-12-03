@@ -46,6 +46,8 @@ export async function cutout(jpeg: Buffer): Promise<{ png: Buffer; provider: str
         removeBackground: "true",
         "background.color": "transparent",
         "lighting.mode": "ai.auto",
+        // Uitsnede en positie gelijk houden: het CRM heeft het gezicht al op de vaste plek gezet.
+        referenceBox: "originalImage",
         outputSize: "originalImage",
         "export.format": "png",
       }),
