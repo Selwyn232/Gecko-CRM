@@ -111,7 +111,7 @@
 | O12 | Leverancier digitale handtekening, WhatsApp-BSP, telefonie | Te kiezen in v1/v2 |
 | O14 | 2FA weer verplicht maken voor alle beheerders zodra er echte klantdata in staat | Gecko |
 | O17 | Accepteert het Warmtefonds een gewone elektronische handtekening, of is een geavanceerde nodig? | Gecko (navragen) |
-| O16 | Bedrijfsgegevens Gecko BV (adres, KvK, btw-nummer, IBAN): nu FICTIEF ingevuld, vervangen via Organisaties → Gecko BV | Gecko |
+| O16 | Bedrijfsgegevens Gecko B.V.: naam, KvK (42223267), adres (Haarlem), IBAN, website en contact zijn echt ingevuld (4-12-2026). Alleen het **btw-nummer** is nog fictief: invullen via Organisaties → Gecko B.V. | Gecko |
 | O18 | Mollie: "nice to have" (B79). Bij groei: account op de bunq-ontvangstenrekening, `MOLLIE_API_KEY` in Render, dagelijks uitbetalen, Mollie-koppeling met Exact voor het afletteren | Gecko |
 | O19 | Exact Online (B79): (1) met de accountant rekeningschema vaststellen (omzet en kostprijs per productgroep en btw-tarief, tussenrekeningen Warmtefonds en Mollie, boeking aanbetalingen); (2) administratie aanmaken en bunq koppelen; (3) app-registratie in het Exact App Center voor API-toegang; (4) koppeling bouwen: CRM → Exact debiteuren, verkoopfacturen, creditnota's, selfbilling-inkoopfacturen; Exact → CRM betaalstatus (elk uur) + lijst niet-herkende betalingen | Gecko / finance / Techniek |
 | O21 | Foto's staan nu in de database; bij volume naar object storage (S3/R2, EU) | Techniek |
