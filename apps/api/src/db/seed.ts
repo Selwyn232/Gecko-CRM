@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type { Db } from "./client.js";
 import { createDb } from "./client.js";
 import { ADMIN_ROLE_KEY, type Permission } from "../modules/auth/permissions.js";
@@ -124,7 +124,9 @@ export async function seed(db: Db) {
       const [created] = await tx.insert(organizations).values({ name, type }).returning();
       return created!;
     };
-    const gecko = await ensureOrg("Gecko BV", "gecko");
+    // Gecko zelf op soort zoeken, niet op naam: de naam is aanpasbaar (bv. "Gecko B.V."). Er is er maar één.
+    const [geckoExisting] = await tx.select().from(organizations).where(eq(organizations.type, "gecko")).orderBy(asc(organizations.createdAt)).limit(1);
+    const gecko = geckoExisting ?? (await ensureOrg("Gecko BV", "gecko"));
     // FICTIEVE bedrijfsgegevens (open punt O16). Alleen ingevuld als ze leeg zijn; vervang ze in Organisaties.
     if (!gecko.street) {
       await tx

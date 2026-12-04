@@ -311,7 +311,8 @@ export async function findSlots(db: DbOrTx, projectId: string, type: Appointment
   if (type === "installation" && !testMode) {
     const [ch] = await db.select({ days: salesChannels.installationLeadDays }).from(salesChannels).where(eq(salesChannels.id, ctx.project.salesChannelId));
     if (ch?.days) {
-      const channelFrom = addDays(ctx.project.createdAt.toISOString().slice(0, 10), ch.days);
+      // Datum van binnenkomst in Nederlandse tijd (niet UTC: rond middernacht scheelt dat een dag).
+      const channelFrom = addDays(todayIso(ctx.project.createdAt), ch.days);
       if (channelFrom > from) {
         from = channelFrom;
         if (to < addDays(from, 28)) to = addDays(from, 28);

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { todayIso } from "../src/lib/dates.js";
 import { productGroups, salesChannels } from "../src/modules/catalog/schema.js";
 import { salesPrices } from "../src/modules/catalog/schema.js";
+import { seed } from "../src/db/seed.js";
 import { organizations } from "../src/modules/organizations/schema.js";
 import { adminSession, createTestContext, loginWithMfa, makeUser, type TestContext, partnerPayload } from "./helpers.js";
 
@@ -49,6 +50,16 @@ describe("productcatalogus", () => {
     expect(groups.map((g: { key: string }) => g.key)).toEqual(["thuisbatterij", "warmtepomp", "zonnepanelen", "isolatie"]);
     const vat = (await ctx.app.inject({ method: "GET", url: "/api/vat-codes", headers: h })).json();
     expect(vat.find((v: { code: string }) => v.code === "hoog").currentRateBasisPoints).toBe(2100);
+  });
+
+  it("seed maakt geen tweede Gecko-organisatie als de naam is aangepast (O16)", async () => {
+    const [g] = await ctx.db.select().from(organizations).where(eq(organizations.type, "gecko"));
+    await ctx.db.update(organizations).set({ name: "Gecko B.V.", kvkNumber: "42223267" }).where(eq(organizations.id, g!.id));
+    await seed(ctx.db);
+    const all = await ctx.db.select().from(organizations).where(eq(organizations.type, "gecko"));
+    expect(all).toHaveLength(1);
+    expect(all[0]!.kvkNumber).toBe("42223267");
+    await ctx.db.update(organizations).set({ name: g!.name, kvkNumber: g!.kvkNumber }).where(eq(organizations.id, g!.id));
   });
 
   it("productcode is uniek en wordt genormaliseerd", async () => {
