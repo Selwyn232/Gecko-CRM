@@ -63,7 +63,7 @@ async function loadByUser(db: DbOrTx) {
 
 async function specialistUsers(db: DbOrTx) {
   return db
-    .select({ id: users.id, name: users.name, email: users.email, isActive: users.isActive, maxCustomers: users.maxCustomers, acceptsNewCustomers: users.acceptsNewCustomers, hasPhoto: sql<boolean>`${users.photoDataUrl} IS NOT NULL`, createdAt: users.createdAt })
+    .select({ id: users.id, name: users.name, email: users.email, isActive: users.isActive, maxCustomers: users.maxCustomers, acceptsNewCustomers: users.acceptsNewCustomers, hasAvatar: sql<boolean>`${users.avatarDataUrl} IS NOT NULL`, createdAt: users.createdAt })
     .from(users)
     .innerJoin(userRoles, eq(userRoles.userId, users.id))
     .innerJoin(roles, eq(roles.id, userRoles.roleId))
@@ -102,7 +102,7 @@ export async function specialistOverview(db: DbOrTx) {
       name: u.name,
       email: u.email,
       isActive: u.isActive,
-      hasPhoto: u.hasPhoto,
+      hasAvatar: u.hasAvatar,
       acceptsNewCustomers: u.acceptsNewCustomers,
       maxCustomers: u.maxCustomers,
       customers: n,
@@ -144,11 +144,11 @@ export async function updateSpecialist(db: Db, actor: ActorContext, userId: stri
   return (await specialistOverview(db)).specialists.find((s) => s.id === userId);
 }
 
-/** Pasfoto voor e-mails (publiek op id; bevat geen andere gegevens). */
-export async function specialistPhoto(db: DbOrTx, userId: string) {
-  const [u] = await db.select({ photo: users.photoDataUrl }).from(users).where(eq(users.id, userId));
-  const m = u?.photo?.match(/^data:(image\/[a-z]+);base64,(.+)$/);
-  if (!m) throw notFound("Foto");
+/** Gecko-avatar voor e-mails en WhatsApp (publiek op id; nooit de echte foto, B93). */
+export async function specialistAvatar(db: DbOrTx, userId: string) {
+  const [u] = await db.select({ avatar: users.avatarDataUrl }).from(users).where(eq(users.id, userId));
+  const m = u?.avatar?.match(/^data:(image\/[a-z]+);base64,(.+)$/);
+  if (!m) throw notFound("Avatar");
   return { contentType: m[1]!, body: Buffer.from(m[2]!, "base64") };
 }
 
@@ -161,13 +161,13 @@ export interface SpecialistDeps {
 
 async function messageCustomer(db: Db, deps: SpecialistDeps, customerId: string, specialistId: string, kind: "welcome" | "transfer", dedupeKey: string) {
   const [c] = await db.select().from(customers).where(eq(customers.id, customerId));
-  const [s] = await db.select({ id: users.id, name: users.name, photo: users.photoDataUrl }).from(users).where(eq(users.id, specialistId));
+  const [s] = await db.select({ id: users.id, name: users.name, avatar: users.avatarDataUrl }).from(users).where(eq(users.id, specialistId));
   if (!c?.email || !s) return null;
   const company = await getCompany(db);
   const base = deps.config.APP_BASE_URL.replace(/\/$/, "");
   const first = s.name.split(" ")[0];
-  const photo = s.photo
-    ? `<p style="margin:16px 0"><img src="${base}/api/public/specialists/${s.id}/photo" width="72" height="72" alt="${escapeHtml(s.name)}" style="border-radius:50%;object-fit:cover;vertical-align:middle"> <strong style="font-size:16px;margin-left:12px">${escapeHtml(s.name)}</strong></p>`
+  const photo = s.avatar
+    ? `<p style="margin:16px 0"><img src="${base}/api/public/specialists/${s.id}/avatar" width="72" height="72" alt="${escapeHtml(s.name)}" style="border-radius:50%;object-fit:cover;vertical-align:middle"> <strong style="font-size:16px;margin-left:12px">${escapeHtml(s.name)}</strong></p>`
     : `<p style="margin:16px 0"><strong style="font-size:16px">${escapeHtml(s.name)}</strong></p>`;
   const greeting = `Beste ${escapeHtml(c.firstName ?? c.lastName)},`;
   const intro =
@@ -190,7 +190,7 @@ ${button(`${base}/mijn`, "Naar Mijn Gecko")}
     whatsapp: {
       template: kind === "welcome" ? "welkom" : "nieuweContactpersoon",
       params: [c.firstName ?? c.lastName, s.name],
-      headerImageUrl: s.photo ? `${base}/api/public/specialists/${s.id}/photo` : null,
+      headerImageUrl: s.avatar ? `${base}/api/public/specialists/${s.id}/avatar` : null,
     },
   });
 }

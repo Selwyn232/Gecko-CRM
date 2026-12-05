@@ -23,11 +23,9 @@ describe("profielfoto", () => {
     const after = (await ctx.app.inject({ method: "GET", url: "/api/auth/me", headers: h })).json();
     expect(after.hasPhoto).toBe(true);
     expect(after.photoVersion).toMatch(/^[0-9a-f]{10}$/);
-    const img = await ctx.app.inject({ method: "GET", url: `/api/users/${me.id}/photo`, headers: h });
-    expect(img.statusCode).toBe(200);
-    expect(img.headers["content-type"]).toBe("image/jpeg");
-    // Niet ingelogd: geen foto
-    expect((await ctx.app.inject({ method: "GET", url: `/api/users/${me.id}/photo` })).statusCode).toBe(401);
+    // B93: de echte foto is nergens op te halen, alleen de avatar
+    expect((await ctx.app.inject({ method: "GET", url: `/api/users/${me.id}/photo`, headers: h })).statusCode).toBe(404);
+    expect((await ctx.app.inject({ method: "GET", url: `/api/users/${me.id}/avatar`, headers: h })).statusCode).toBe(404);
   });
 
   it("professionele uitsnede: Photoroom (met terugval naar alleen uitsnede) of remove.bg; zonder sleutel uit", async () => {

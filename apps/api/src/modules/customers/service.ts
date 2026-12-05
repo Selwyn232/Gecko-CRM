@@ -135,7 +135,7 @@ export async function getCustomer(db: DbOrTx, id: string) {
     .where(eq(projects.customerId, id))
     .orderBy(desc(projects.createdAt));
   const [specialist] = c.specialistUserId
-    ? await db.select({ id: users.id, name: users.name, email: users.email, hasPhoto: sql<boolean>`${users.photoDataUrl} IS NOT NULL` }).from(users).where(eq(users.id, c.specialistUserId))
+    ? await db.select({ id: users.id, name: users.name, email: users.email, hasAvatar: sql<boolean>`${users.avatarDataUrl} IS NOT NULL` }).from(users).where(eq(users.id, c.specialistUserId))
     : [];
   return {
     ...c,

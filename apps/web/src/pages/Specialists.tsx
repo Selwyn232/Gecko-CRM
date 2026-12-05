@@ -48,10 +48,10 @@ export function SpecialistsPage() {
               <tr key={s.id} style={{ opacity: s.isActive ? 1 : 0.5 }}>
                 <td>
                   <span className="with-avatar">
-                    <SpecialistAvatar id={s.id} name={s.name} hasPhoto={s.hasPhoto} size={30} />
+                    <SpecialistAvatar id={s.id} name={s.name} hasAvatar={s.hasAvatar} size={30} />
                     <span>
                       <strong>{s.name}</strong>
-                      <div className="muted" style={{ fontSize: 12 }}>{s.email}{!s.hasPhoto && " · geen pasfoto"}</div>
+                      <div className="muted" style={{ fontSize: 12 }}>{s.email}{!s.hasAvatar && " · nog geen avatar"}</div>
                     </span>
                   </span>
                 </td>
@@ -108,7 +108,7 @@ function EditSpecialist({ s, onClose }: { s: SpecialistRow; onClose: () => void 
         <input type="checkbox" checked={accepts} onChange={(e) => setAccepts(e.target.checked)} /> Krijgt automatisch nieuwe klanten (uitzetten bij afwezigheid)
       </label>
       <div className="row" style={{ gap: 8, marginBottom: 12 }}>
-        <SpecialistAvatar id={s.id} name={s.name} hasPhoto={s.hasPhoto} size={48} />
+        <SpecialistAvatar id={s.id} name={s.name} hasAvatar={s.hasAvatar} size={48} />
         <span className="muted" style={{ fontSize: 13 }}>De profielfoto maakt de specialist zelf als selfie (verplicht bij het inloggen); die kan hier niet worden gewijzigd.</span>
       </div>
       <div className="modal-actions">

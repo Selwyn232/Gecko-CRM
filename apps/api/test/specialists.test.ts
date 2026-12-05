@@ -117,8 +117,11 @@ describe("klantspecialisten", () => {
     expect((await call(a.headers, "PATCH", `/specialists/${a.id}`, { maxCustomers: 99 })).statusCode).toBe(403);
     const jpeg = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0]).toString("base64")}`;
     expect((await call(a.headers, "PUT", "/auth/me/photo", { dataUrl: jpeg })).statusCode).toBe(200);
-    const img = await ctx.app.inject({ method: "GET", url: `/api/public/specialists/${a.id}/photo` });
-    expect(img.statusCode).toBe(200);
+    // B93: klanten zien nooit de echte foto, alleen de Gecko-avatar
+    expect((await ctx.app.inject({ method: "GET", url: `/api/public/specialists/${a.id}/photo` })).statusCode).toBe(404);
+    expect((await call(a.headers, "PUT", "/auth/me/avatar", { dataUrl: jpeg })).statusCode).toBe(200);
+    for (const p of ["avatar", "photo"]) expect((await ctx.app.inject({ method: "GET", url: `/api/public/specialists/${a.id}/${p}` })).statusCode).toBe(200);
+    const img = await ctx.app.inject({ method: "GET", url: `/api/public/specialists/${a.id}/avatar` });
     expect(img.headers["content-type"]).toBe("image/jpeg");
   });
   it("specialist komt niet bij overzichten en beheer (alleen eigen klanten)", async () => {

@@ -13,7 +13,7 @@ export interface SpecialistRow {
   name: string;
   email: string | null;
   isActive: boolean;
-  hasPhoto: boolean;
+  hasAvatar: boolean;
   acceptsNewCustomers: boolean;
   maxCustomers: number | null;
   customers: number;
@@ -28,10 +28,10 @@ export interface SpecialistOverview {
 export const useSpecialists = (enabled = true) =>
   useQuery({ queryKey: ["specialists"], queryFn: () => api.get<SpecialistOverview>("/specialists"), enabled });
 
-/** Pasfoto of initialen. */
-export function SpecialistAvatar({ id, name, hasPhoto, size = 32 }: { id: string; name: string; hasPhoto: boolean; size?: number }) {
-  return hasPhoto ? (
-    <img src={`/api/public/specialists/${id}/photo`} alt="" width={size} height={size} style={{ borderRadius: "50%", objectFit: "cover", flex: "none" }} />
+/** Gecko-avatar of initialen (nooit de echte foto, B93). */
+export function SpecialistAvatar({ id, name, hasAvatar, size = 32 }: { id: string; name: string; hasAvatar: boolean; size?: number }) {
+  return hasAvatar ? (
+    <img src={`/api/public/specialists/${id}/avatar`} alt="" width={size} height={size} style={{ borderRadius: "50%", objectFit: "cover", flex: "none" }} />
   ) : (
     <Avatar name={name} size={size} />
   );
@@ -44,7 +44,7 @@ export function SpecialistCell({
   serviceSince,
 }: {
   customerId: string;
-  specialist: { id: string; name: string; hasPhoto: boolean } | null;
+  specialist: { id: string; name: string; hasAvatar: boolean } | null;
   serviceSince: string | null;
 }) {
   const { can } = useAuth();
@@ -53,7 +53,7 @@ export function SpecialistCell({
     <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
       {specialist ? (
         <>
-          <SpecialistAvatar id={specialist.id} name={specialist.name} hasPhoto={specialist.hasPhoto} size={26} />
+          <SpecialistAvatar id={specialist.id} name={specialist.name} hasAvatar={specialist.hasAvatar} size={26} />
           <span>{specialist.name}</span>
         </>
       ) : serviceSince ? (

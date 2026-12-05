@@ -97,11 +97,11 @@ async function personalize(db: DbOrTx, input: SendEmailInput): Promise<string> {
   if (!html || !input.customerId || !html.includes(HEAD_START)) return html;
   const [c] = await db.select({ s: customers.specialistUserId }).from(customers).where(eq(customers.id, input.customerId));
   if (c?.s) {
-    const [u] = await db.select({ id: users.id, name: users.name, photo: users.photoDataUrl }).from(users).where(eq(users.id, c.s));
+    const [u] = await db.select({ id: users.id, name: users.name, avatar: users.avatarDataUrl }).from(users).where(eq(users.id, c.s));
     if (u) {
       const [company] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.type, "gecko")).limit(1);
       const base = process.env.APP_BASE_URL?.replace(/\/$/, "");
-      const head = specialistHead({ name: u.name, photoUrl: u.photo && base ? `${base}/api/public/specialists/${u.id}/photo` : null, brand: brandName(company?.name ?? "Gecko") });
+      const head = specialistHead({ name: u.name, photoUrl: u.avatar && base ? `${base}/api/public/specialists/${u.id}/avatar` : null, brand: brandName(company?.name ?? "Gecko") });
       const start = html.indexOf(HEAD_START);
       const end = html.indexOf(HEAD_END);
       if (end > start) html = html.slice(0, start) + head + html.slice(end + HEAD_END.length);

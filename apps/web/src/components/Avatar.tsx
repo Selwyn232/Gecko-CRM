@@ -18,7 +18,7 @@ export function avatarColor(name: string) {
   return COLORS[h % COLORS.length]!;
 }
 
-export function Avatar({ name, size = 26, photo }: { name: string; size?: number; /** URL van de profielfoto (selfie) */ photo?: string | null }) {
+export function Avatar({ name, size = 26, photo }: { name: string; size?: number; /** URL van de Gecko-avatar */ photo?: string | null }) {
   if (photo) return <img className="avatar" src={photo} alt="" width={size} height={size} style={{ width: size, height: size, objectFit: "cover" }} />;
   return (
     <span className="avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.4), background: avatarColor(name) }} aria-hidden="true">
@@ -38,9 +38,6 @@ export function WithAvatar({ name, size, strong }: { name: string; size?: number
   );
 }
 
-/** URL van de eigen of andermans profielfoto (met versie, zodat een nieuwe foto direct zichtbaar is). */
-export const photoUrl = (userId: string, version?: string | null) => (version ? `/api/users/${userId}/photo?v=${version}` : null);
 
-/** Avatar als die er is, anders de profielfoto. */
-export const ownImageUrl = (me: { id: string; avatarVersion?: string | null; photoVersion?: string | null }) =>
-  me.avatarVersion ? `/api/users/${me.id}/avatar?v=${me.avatarVersion}` : photoUrl(me.id, me.photoVersion);
+/** Gecko-avatar (B92) met versie, zodat een nieuwe direct zichtbaar is. Nooit de echte foto (B93); zonder avatar: initialen. */
+export const ownImageUrl = (me: { id: string; avatarVersion?: string | null }) => (me.avatarVersion ? `/api/users/${me.id}/avatar?v=${me.avatarVersion}` : null);

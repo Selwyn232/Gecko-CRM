@@ -185,14 +185,7 @@ export const authRoutes: FastifyPluginAsyncZod<{ authService: AuthService; confi
     return reply.send(Buffer.from(m[2]!, "base64"));
   });
 
-  /** Profielfoto van een collega (alleen voor ingelogde gebruikers). */
-  app.get("/users/:id/photo", { schema: { params: z.object({ id: z.string().uuid() }) } }, async (req, reply) => {
-    const [u] = await db.select({ photo: users.photoDataUrl }).from(users).where(eq(users.id, req.params.id));
-    const m = u?.photo?.match(/^data:(image\/[a-z]+);base64,(.+)$/);
-    if (!m) throw notFound("Foto");
-    reply.header("content-type", m[1]!).header("cache-control", "private, max-age=86400");
-    return reply.send(Buffer.from(m[2]!, "base64"));
-  });
+  // B93: echte profielfoto's worden nergens getoond; de selfie is alleen de bron voor de avatar.
 
   app.post(
     "/auth/mfa/setup",

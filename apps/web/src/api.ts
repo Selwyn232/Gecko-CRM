@@ -255,7 +255,7 @@ export interface ProjectSummary {
 }
 export interface CustomerDetail extends CustomerSummary {
   projects: ProjectSummary[];
-  specialist: { id: string; name: string; email: string | null; hasPhoto: boolean } | null;
+  specialist: { id: string; name: string; email: string | null; hasAvatar: boolean } | null;
   serviceSince: string | null;
 }
 export interface ProjectListItem extends ProjectSummary {

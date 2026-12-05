@@ -5,7 +5,7 @@ import type { Db } from "../../db/client.js";
 import { requirePermission } from "../../http/auth-plugin.js";
 import { forbidden } from "../../lib/errors.js";
 import type { EmailTransport } from "../email/transport.js";
-import { customersOf, setCustomerSpecialist, specialistOverview, specialistPhoto, transferCustomers, updateSpecialist } from "./service.js";
+import { customersOf, setCustomerSpecialist, specialistOverview, specialistAvatar, transferCustomers, updateSpecialist } from "./service.js";
 
 const IdParams = z.object({ id: z.string().uuid() });
 
@@ -58,10 +58,12 @@ export const specialistRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config; e
     async (req) => setCustomerSpecialist(db, deps, req.actor, req.params.id, req.body.userId, req.body.notify ?? true),
   );
 
-  /** Pasfoto in e-mails aan klanten. */
-  app.get("/public/specialists/:id/photo", { config: { auth: "public" }, schema: { params: IdParams } }, async (req, reply) => {
-    const p = await specialistPhoto(db, req.params.id);
-    reply.header("content-type", p.contentType).header("cache-control", "public, max-age=86400");
-    return reply.send(p.body);
-  });
+  /** Gecko-avatar in e-mails en WhatsApp aan klanten. "/photo" blijft voor eerder verstuurde mails (toont nu ook de avatar). */
+  for (const path of ["/public/specialists/:id/avatar", "/public/specialists/:id/photo"]) {
+    app.get(path, { config: { auth: "public" }, schema: { params: IdParams } }, async (req, reply) => {
+      const p = await specialistAvatar(db, (req.params as { id: string }).id);
+      reply.header("content-type", p.contentType).header("cache-control", "public, max-age=3600");
+      return reply.send(p.body);
+    });
+  }
 };

@@ -63,7 +63,7 @@ export function PartnerApp() {
       <header className="portal-top">
         <div className="brand"><span className="brand-mark">G</span> {partner ? "Partnerportaal" : "Monteur"}</div>
         <button className="portal-account-btn" aria-expanded={accountOpen} aria-label="Account" onClick={() => setAccountOpen(!accountOpen)}>
-          {me?.photoVersion ? <img src={ownImageUrl(me)!} alt="" /> : (me?.name ?? "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
+          {me?.avatarVersion ? <img src={ownImageUrl(me)!} alt="" /> : (me?.name ?? "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
         </button>
         {accountOpen && <div className="portal-account-menu">{account}</div>}
       </header>
