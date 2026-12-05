@@ -662,3 +662,10 @@ th { background: transparent; text-transform: uppercase; letter-spacing: 0.04em;
 .sig-line { position: absolute; left: 8%; right: 8%; bottom: 28%; border-bottom: 2px dashed #d6d0c6; pointer-events: none; }
 .sig-placeholder { position: absolute; left: 0; right: 0; bottom: calc(28% + 12px); text-align: center; color: #9a948a; pointer-events: none; }
 @media (orientation: landscape) { .sig-rotate { visibility: hidden; } }
+
+/* Gecko-avatar maken (B92) */
+.avatar-maker-frame { width: min(280px, 70vw); aspect-ratio: 1; margin: 12px auto 4px; border-radius: 50%; overflow: hidden; background: #fff1e0; display: grid; place-items: center; box-shadow: 0 0 0 4px #fc8801; }
+.avatar-maker-frame img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-maker-wait { padding: 24px; font-size: 14px; color: #6b5a4a; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.avatar-maker-wait .spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #fcd3a1; border-top-color: #fc8801; animation: avatar-spin 0.9s linear infinite; }
+@keyframes avatar-spin { to { transform: rotate(360deg); } }

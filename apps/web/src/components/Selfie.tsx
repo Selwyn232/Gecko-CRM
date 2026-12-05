@@ -463,7 +463,7 @@ export function SelfieRequired() {
         </div>
         <h2>Maak je profielfoto</h2>
         <p className="muted" style={{ marginTop: 0, fontSize: 14 }}>
-          Iedereen bij Gecko heeft een herkenbare foto, in dezelfde stijl. Klanten en collega's zien zo met wie ze te maken hebben. Je maakt hem met de camera; de foto wordt op je eigen toestel bewerkt en er gaat niets naar een externe dienst.
+          Iedereen bij Gecko heeft een herkenbare foto, in dezelfde stijl. Klanten en collega's zien zo met wie ze te maken hebben. Je maakt hem met de camera; de foto wordt op je eigen toestel bewerkt. Daarna maken we er je persoonlijke Gecko-avatar van.
         </p>
         <SelfieCapture onSaved={() => void refresh()} />
         <p className="muted" style={{ fontSize: 12, marginTop: 16 }}>

@@ -10,6 +10,7 @@ import { forbidden, notFound, unauthorized } from "../../lib/errors.js";
 import { createHash } from "node:crypto";
 import { recordAudit } from "../audit/service.js";
 import { cutout, cutoutProvider } from "../photos/cutout.js";
+import { avatarAvailable, generateAvatar } from "../photos/avatar.js";
 import { loadPermissions } from "./access.js";
 import { PasskeyService } from "./passkeys.js";
 import { maskPhone, mfaMethod, type AuthService } from "./service.js";
@@ -109,6 +110,10 @@ export const authRoutes: FastifyPluginAsyncZod<{ authService: AuthService; confi
       /** Profielfoto (selfie, verplicht bij elk account); versie voor de cache. */
       hasPhoto: user.photoDataUrl !== null,
       photoVersion: user.photoDataUrl ? createHash("sha1").update(user.photoDataUrl).digest("hex").slice(0, 10) : null,
+      /** Gecko-avatar (B92): aanwezig, versie voor de cache, en of avatars maken aan staat. */
+      hasAvatar: user.avatarDataUrl !== null,
+      avatarVersion: user.avatarDataUrl ? createHash("sha1").update(user.avatarDataUrl).digest("hex").slice(0, 10) : null,
+      avatarAvailable: avatarAvailable(config.BFL_API_KEY),
       /** Domein waarop passkeys werken (bv. crm.gecko.nl). */
       passkeyDomain: passkeys.rpID,
       permissions: [...req.actor.permissions].sort(),
@@ -124,7 +129,8 @@ export const authRoutes: FastifyPluginAsyncZod<{ authService: AuthService; confi
     { bodyLimit: 1024 * 1024, schema: { body: z.object({ dataUrl: z.string().max(700_000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, "Foto moet een JPEG zijn") }) } },
     async (req) => {
       if (req.auth!.impersonatorUserId) throw forbidden("impersonation_not_allowed", "Een selfie maakt de gebruiker zelf");
-      await db.update(users).set({ photoDataUrl: req.body.dataUrl }).where(eq(users.id, req.auth!.user.id));
+      // Nieuwe selfie: de oude avatar past er niet meer bij; die wordt opnieuw gemaakt.
+      await db.update(users).set({ photoDataUrl: req.body.dataUrl, avatarDataUrl: null }).where(eq(users.id, req.auth!.user.id));
       await recordAudit(db, req.actor, { action: "user.photo_set", entityType: "user", entityId: req.auth!.user.id });
       return { ok: true };
     },
@@ -145,6 +151,39 @@ export const authRoutes: FastifyPluginAsyncZod<{ authService: AuthService; confi
       return { dataUrl: `data:image/png;base64,${r.png.toString("base64")}`, provider: r.provider, relit: r.relit };
     },
   );
+
+  /** B92: Gecko-avatar maken uit de eigen profielfoto (Black Forest Labs). Geeft een voorstel; opslaan gaat apart. */
+  app.post(
+    "/auth/me/avatar/generate",
+    { config: { rateLimit: { max: 8, timeWindow: "10 minutes" } } },
+    async (req) => {
+      if (req.auth!.impersonatorUserId) throw forbidden("impersonation_not_allowed", "Een avatar maakt de gebruiker zelf");
+      const [u] = await db.select({ photo: users.photoDataUrl }).from(users).where(eq(users.id, req.auth!.user.id));
+      const m = u?.photo?.match(/^data:image\/jpeg;base64,(.+)$/);
+      if (!m) throw notFound("Profielfoto");
+      const jpeg = await generateAvatar(config.BFL_API_KEY, Buffer.from(m[1]!, "base64"));
+      await recordAudit(db, req.actor, { action: "user.avatar_generated", entityType: "user", entityId: req.auth!.user.id });
+      return { dataUrl: `data:image/jpeg;base64,${jpeg.toString("base64")}` };
+    },
+  );
+  app.put(
+    "/auth/me/avatar",
+    { bodyLimit: 1024 * 1024, schema: { body: z.object({ dataUrl: z.string().max(700_000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, "Avatar moet een JPEG zijn") }) } },
+    async (req) => {
+      if (req.auth!.impersonatorUserId) throw forbidden("impersonation_not_allowed", "Een avatar kiest de gebruiker zelf");
+      await db.update(users).set({ avatarDataUrl: req.body.dataUrl }).where(eq(users.id, req.auth!.user.id));
+      await recordAudit(db, req.actor, { action: "user.avatar_set", entityType: "user", entityId: req.auth!.user.id });
+      return { ok: true };
+    },
+  );
+  /** Avatar van een collega (alleen voor ingelogde gebruikers). */
+  app.get("/users/:id/avatar", { schema: { params: z.object({ id: z.string().uuid() }) } }, async (req, reply) => {
+    const [u] = await db.select({ avatar: users.avatarDataUrl }).from(users).where(eq(users.id, req.params.id));
+    const m = u?.avatar?.match(/^data:(image\/[a-z]+);base64,(.+)$/);
+    if (!m) throw notFound("Avatar");
+    reply.header("content-type", m[1]!).header("cache-control", "private, max-age=86400");
+    return reply.send(Buffer.from(m[2]!, "base64"));
+  });
 
   /** Profielfoto van een collega (alleen voor ingelogde gebruikers). */
   app.get("/users/:id/photo", { schema: { params: z.object({ id: z.string().uuid() }) } }, async (req, reply) => {

@@ -40,3 +40,7 @@ export function WithAvatar({ name, size, strong }: { name: string; size?: number
 
 /** URL van de eigen of andermans profielfoto (met versie, zodat een nieuwe foto direct zichtbaar is). */
 export const photoUrl = (userId: string, version?: string | null) => (version ? `/api/users/${userId}/photo?v=${version}` : null);
+
+/** Avatar als die er is, anders de profielfoto. */
+export const ownImageUrl = (me: { id: string; avatarVersion?: string | null; photoVersion?: string | null }) =>
+  me.avatarVersion ? `/api/users/${me.id}/avatar?v=${me.avatarVersion}` : photoUrl(me.id, me.photoVersion);

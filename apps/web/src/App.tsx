@@ -2,7 +2,8 @@ import { WhatsAppPage } from "./pages/WhatsApp";
 import { OwnPhotoButton } from "./components/Specialist";
 import { SpecialistsPage } from "./pages/Specialists";
 import { PasskeyPrompt, PasskeysButton, shouldPromptPasskey } from "./components/Passkeys";
-import { Avatar, photoUrl } from "./components/Avatar";
+import { Avatar, ownImageUrl } from "./components/Avatar";
+import { AvatarMaker, avatarSkipped } from "./components/AvatarMaker";
 import { NavIcon } from "./components/icons";
 import { Toaster } from "./components/Toast";
 import { AccountActivatePage } from "./pages/AccountActivate";
@@ -91,6 +92,8 @@ export function App() {
   if (passkeyPrompt) return <PasskeyPrompt userId={me.id} kind={passkeyPrompt} onDone={async () => { setPasskeyPrompt(false); await refresh(); }} />;
   // Verplichte profielfoto (selfie in de huisstijl) voor ieder account; niet bij "inloggen als".
   if (me.hasPhoto === false && !me.impersonatedBy) return <SelfieRequired />;
+  // Daarna eenmalig de persoonlijke Gecko-avatar (B92); overslaan kan, dan volgende sessie opnieuw.
+  if (me.hasPhoto && me.avatarAvailable && !me.hasAvatar && !me.impersonatedBy && !avatarSkipped()) return <AvatarMaker />;
   if (me.organizationType === "sales_partner") {
     return (
       <>
@@ -189,7 +192,7 @@ export function App() {
         </nav>
         <div className="sidebar-footer">
           <div className="me-row">
-            <Avatar name={me.name} size={32} photo={photoUrl(me.id, me.photoVersion)} />
+            <Avatar name={me.name} size={32} photo={ownImageUrl(me)} />
             <div style={{ minWidth: 0 }}>
               <div style={{ color: "var(--text)", fontWeight: 500 }}>{me.name}</div>
               <div className="ellipsis">{me.email ?? me.username}</div>

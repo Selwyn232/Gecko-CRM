@@ -57,6 +57,11 @@ export interface Me {
   hasPasskey?: boolean;
   hasPhoto?: boolean;
   photoVersion?: string | null;
+  /** Persoonlijke Gecko-avatar (B92), gemaakt uit de profielfoto. */
+  hasAvatar?: boolean;
+  avatarVersion?: string | null;
+  /** Avatar maken kan (koppeling met Black Forest Labs ingesteld). */
+  avatarAvailable?: boolean;
   /** Domein waarop passkeys werken. */
   passkeyDomain?: string;
   permissions: string[];

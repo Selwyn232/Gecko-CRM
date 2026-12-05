@@ -45,6 +45,8 @@ const ConfigSchema = z.object({
    * Werkruimte-sleutel "bk_eu1_…"; de regio volgt uit de sleutel. Heeft voorrang op CM.com voor 2FA-codes.
    */
   BIRD_API_KEY: z.string().optional(),
+  /** Black Forest Labs (FLUX, EU): Gecko-avatar uit de profielfoto (B92). */
+  BFL_API_KEY: z.string().optional(),
   /** Afzender van de sms: max. 11 letters/cijfers. */
   SMS_SENDER: z.string().regex(/^[A-Za-z0-9]{1,11}$/, "SMS_SENDER: max. 11 letters/cijfers").default("Gecko"),
   /**
