@@ -1,3 +1,4 @@
+import { partnersWithoutContracts } from "../contracts/service.js";
 import { and, asc, eq, gte, inArray, lte, sql, type SQL } from "drizzle-orm";
 import type { Db, DbOrTx } from "../../db/client.js";
 import type { ActorContext } from "../../lib/context.js";
@@ -290,12 +291,18 @@ export async function findSlots(db: DbOrTx, projectId: string, type: Appointment
   partners = partners.filter((p) => handles(p.id));
   // Installatie bij dezelfde partner als de schouw (die kent de situatie en is verantwoordelijk voor gemist meerwerk).
   if (type === "installation" && ctx.project.installationPartnerId) partners = partners.filter((p) => p.id === ctx.project.installationPartnerId);
+  // B90: pas klussen na getekende samenwerkings- en verwerkersovereenkomst (met overgangstermijn).
+  const unsigned = await partnersWithoutContracts(db, [...new Set(partners.map((p) => p.id))]);
+  const beforeContracts = partners.length;
+  partners = partners.filter((p) => !unsigned.has(p.id));
   const regionsOut = regs.map((r) => ({ id: r.id, name: r.name }));
   if (!partners.length) {
     return {
       regions: regionsOut,
       slots: [] as Slot[],
-      message: inRegion
+      message: beforeContracts
+        ? "De installatiepartner(s) voor deze klus hebben de samenwerkings- en verwerkersovereenkomst nog niet getekend. Zie Contracten."
+        : inRegion
         ? `Geen installatiepartner in deze regio installeert ${ctx.group.name.toLowerCase()}. Stel de productgroepen in bij Organisaties.`
         : "Geen installatiepartner werkt in deze regio. Stel het werkgebied in bij Beschikbaarheid.",
     };

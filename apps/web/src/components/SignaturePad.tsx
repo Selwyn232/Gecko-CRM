@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 /** Handtekening met vinger of pen. Levert een JPEG (base64) met witte achtergrond. */
-export function SignaturePad({ onChange }: { onChange: (jpegBase64: string | null) => void }) {
+export function SignaturePad({ onChange, hint = "Laat de klant hier tekenen" }: { onChange: (jpegBase64: string | null) => void; hint?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const [empty, setEmpty] = useState(true);
@@ -62,7 +62,7 @@ export function SignaturePad({ onChange }: { onChange: (jpegBase64: string | nul
         style={{ width: "100%", height: 180, border: "1px solid var(--border)", borderRadius: 6, touchAction: "none", background: "#fff" }}
       />
       <div className="row" style={{ justifyContent: "space-between", marginTop: 4 }}>
-        <span className="muted" style={{ fontSize: 12 }}>{empty ? "Laat de klant hier tekenen" : "Handtekening gezet"}</span>
+        <span className="muted" style={{ fontSize: 12 }}>{empty ? hint : "Handtekening gezet"}</span>
         <button type="button" className="btn small" onClick={clear}>Wissen</button>
       </div>
     </div>

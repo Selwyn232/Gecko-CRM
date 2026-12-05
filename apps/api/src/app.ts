@@ -54,6 +54,7 @@ import { roleRoutes } from "./modules/roles/routes.js";
 import { inviteRoutes } from "./modules/users/invite-routes.js";
 import { apiKeyRoutes, userRoutes } from "./modules/users/routes.js";
 import { birdRoutes } from "./modules/bird/routes.js";
+import { contractRoutes } from "./modules/contracts/routes.js";
 
 /** PostgreSQL-foutcodes die we naar nette meldingen vertalen. */
 const PG_UNIQUE_VIOLATION = "23505";
@@ -226,6 +227,7 @@ export async function buildApp({
       await api.register(specialistRoutes, { db, config, emailTransport });
       await api.register(whatsappRoutes, { db, config, whatsappTransport });
       await api.register(birdRoutes, { db, config });
+      await api.register(contractRoutes, { db, config, emailTransport, codes });
     },
     { prefix: "/api" },
   );

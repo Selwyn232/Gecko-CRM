@@ -23,3 +23,4 @@ export * from "../modules/inbox/schema.js";
 export * from "../modules/imports/schema.js";
 export * from "../modules/whatsapp/schema.js";
 export * from "../modules/bird/schema.js";
+export * from "../modules/contracts/schema.js";

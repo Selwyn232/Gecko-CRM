@@ -35,6 +35,9 @@ export const PERMISSIONS = {
   "technician.portal": "Monteursportaal (eigen klussen: aanmelden, afmelden/opleveren, locatie tijdens de werkdag)",
   "sales.portal": "Verkooppartnerportaal (alleen eigen klanten, offertes en fee; geen inkoopprijzen)",
   "invoices.manage": "Facturen maken, crediteren, betalingen registreren en aanmaningen beheren",
+  "contracts.manage": "Contracten met leveranciers en installatiepartners opstellen, versturen en sjablonen beheren",
+  "contracts.hr": "Arbeidsovereenkomsten bekijken en opstellen (inclusief ID-kopie)",
+  "contracts.sign": "Contracten namens Gecko ondertekenen",
   "mfa.sms": "Mag tweestapsverificatie via sms gebruiken (in plaats van een authenticator-app)",
 } as const;
 

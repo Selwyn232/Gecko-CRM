@@ -9,6 +9,7 @@ import { ensureDefaultJourneys } from "../modules/journeys/service.js";
 import { ensureMapRegions } from "../modules/planning/map-areas.js";
 import { ensureDefaultMessageTemplates } from "../modules/messages/service.js";
 import { ensureDefaultChecklists } from "../modules/checklists/service.js";
+import { ensureDefaultTemplates } from "../modules/contracts/service.js";
 
 /**
  * Basisgegevens die elk systeem nodig heeft. Idempotent: veilig om vaker te draaien;
@@ -184,6 +185,8 @@ export async function seed(db: Db) {
     await ensureDefaultMessageTemplates(tx);
     // Checklists schouw/oplevering per productgroep (startlijst; daarna zelf in te stellen)
     await ensureDefaultChecklists(tx);
+    // Voorbeeldsjablonen voor de vier soorten contracten (nooit overschrijven)
+    await ensureDefaultTemplates(tx);
 
     for (const c of channels) {
       const inserted = await tx.insert(salesChannels).values(c).onConflictDoNothing().returning();

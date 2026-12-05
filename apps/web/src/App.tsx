@@ -52,6 +52,8 @@ import { ProductDetailPage } from "./pages/ProductDetail";
 import { ProductsPage } from "./pages/Products";
 import { RolesPage } from "./pages/Roles";
 import { UsersPage } from "./pages/Users";
+import { ContractDetailPage, ContractsPage } from "./pages/Contracts";
+import { PublicContractPage } from "./pages/PublicContract";
 
 export function App() {
   const { me, can, logout, refresh } = useAuth();
@@ -70,7 +72,7 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, me?.id, me?.hasPasskey]);
   // Klantpagina's zonder login
-  if (/^\/(akkoord|factuur|testbetaling|selfbilling-akkoord|account-activeren|wachtwoord-herstellen)\//.test(location.pathname) || /^\/mijn(\/|$)/.test(location.pathname)) {
+  if (/^\/(contract|akkoord|factuur|testbetaling|selfbilling-akkoord|account-activeren|wachtwoord-herstellen)\//.test(location.pathname) || /^\/mijn(\/|$)/.test(location.pathname)) {
     return (
       <Routes>
         <Route path="/mijn" element={<CustomerPortalPage />} />
@@ -79,6 +81,7 @@ export function App() {
         <Route path="/account-activeren/:token" element={<AccountActivatePage />} />
         <Route path="/wachtwoord-herstellen/:token" element={<AccountActivatePage />} />
         <Route path="/akkoord/:token" element={<PublicQuotePage />} />
+        <Route path="/contract/:token" element={<PublicContractPage />} />
         <Route path="/factuur/:token" element={<PublicInvoicePage />} />
         <Route path="/testbetaling/:id" element={<TestPaymentPage />} />
       </Routes>
@@ -169,6 +172,7 @@ export function App() {
             {can("catalog.read") && <NavLink to="/verkoopkanalen"><NavIcon name="kanalen" />Verkoopkanalen</NavLink>}
             <div className="nav-section">Beheer</div>
             {can("organizations.read") && <NavLink to="/organisaties"><NavIcon name="organisaties" />Organisaties</NavLink>}
+            {(can("contracts.manage") || can("contracts.hr")) && <NavLink to="/contracten"><NavIcon name="offertes" />Contracten</NavLink>}
             {can("projects.read") && <NavLink to="/klantreizen"><NavIcon name="reizen" />Klantreizen</NavLink>}
             {can("projects.read") && <NavLink to="/klantberichten"><NavIcon name="berichten" />Klantberichten</NavLink>}
             {can("planning.read") && <NavLink to="/checklists"><NavIcon name="checklists" />Checklists</NavLink>}
@@ -239,6 +243,8 @@ export function App() {
           <Route path="/producten/:id" element={<ProductDetailPage />} />
           <Route path="/verkoopkanalen" element={<ChannelsPage />} />
           <Route path="/organisaties" element={<OrganizationsPage />} />
+          <Route path="/contracten" element={<ContractsPage />} />
+          <Route path="/contracten/:id" element={<ContractDetailPage />} />
           <Route path="/gebruikers" element={<UsersPage />} />
           <Route path="/klantspecialisten" element={<SpecialistsPage />} />
           <Route path="/rollen" element={<RolesPage />} />

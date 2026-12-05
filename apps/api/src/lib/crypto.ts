@@ -27,3 +27,20 @@ export function safeEqual(a: string, b: string): boolean {
   const bb = Buffer.from(b);
   return ba.length === bb.length && timingSafeEqual(ba, bb);
 }
+
+/** Versleutelt een bestand (bv. ID-kopie) met AES-256-GCM. Formaat: "GV1" + iv(12) + tag(16) + data. */
+export function encryptBytes(data: Buffer, keyBase64: string): Buffer {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", Buffer.from(keyBase64, "base64"), iv);
+  const enc = Buffer.concat([cipher.update(data), cipher.final()]);
+  return Buffer.concat([Buffer.from("GV1"), iv, cipher.getAuthTag(), enc]);
+}
+
+export function decryptBytes(payload: Buffer, keyBase64: string): Buffer {
+  if (payload.subarray(0, 3).toString() !== "GV1") throw new Error("Onbekend versleutelingsformaat");
+  const iv = payload.subarray(3, 15);
+  const tag = payload.subarray(15, 31);
+  const decipher = createDecipheriv("aes-256-gcm", Buffer.from(keyBase64, "base64"), iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(payload.subarray(31)), decipher.final()]);
+}

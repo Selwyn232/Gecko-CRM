@@ -201,6 +201,8 @@ export const partnerRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config; emai
   /** Bestand bekijken: medewerkers met planningsrecht, of de partner van de bijbehorende afspraak. */
   app.get("/files/:id", { schema: { params: IdParams } }, async (req, reply) => {
     const f = await loadFile(db, req.params.id);
+    // Contractbestanden (handtekeningen, pdf, ID-kopie) alleen via de contractenroutes.
+    if (f.ownerType.startsWith("contract")) throw notFound("Bestand");
     if (!req.actor.permissions.has("planning.read")) {
       if ((!req.actor.permissions.has("partner.portal") && !req.actor.permissions.has("technician.portal")) || f.ownerType !== "appointment") throw notFound("Bestand");
       await ownAppointment(req, f.ownerId);

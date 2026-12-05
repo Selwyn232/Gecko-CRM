@@ -41,6 +41,11 @@ export const SETTINGS = {
     schema: z.boolean(),
     default: false,
   },
+  "contracts.required_for_planning": {
+    label: "Installatiepartner pas inplannen na getekende samenwerkings- en verwerkersovereenkomst",
+    schema: z.boolean(),
+    default: true,
+  },
   "quote.change_window_days": { label: "Klant mag afspraak verzetten tot (dagen vooraf)", schema: z.number().int().min(0).max(60), default: 14 },
 } as const;
 

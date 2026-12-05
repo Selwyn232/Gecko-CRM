@@ -42,3 +42,36 @@ gangbare tekendiensten, in Gecko-stijl. Geen externe tekendienst nodig.
    aan partner (verplicht voor inplannen) en medewerker (account na tekenen, ID-kopie).
 2. Beheer: herinneringen, versies, intrekken/weigeren, erkend certificaat voor verzegeling.
 3. Uitbreiding: iDIN of paspoortcontrole via een erkende partij.
+
+## Stand fase 1 (5-12-2026)
+
+Gebouwd en live:
+
+- **Vier voorbeeldsjablonen** (arbeidsovereenkomst, leveranciers, samenwerking installatiepartner, verwerkersovereenkomst),
+  gemarkeerd als **VOORBEELDTEKST**: niet juridisch gecontroleerd. Vervang ze (Contracten → Sjablonen) door de
+  gecontroleerde teksten voordat er echte contracten uitgaan. Opslaan maakt een nieuwe versie; een verstuurd contract
+  houdt zijn eigen tekst. Onbekende invulvelden worden geweigerd.
+- Opmaak sjablonen: `# titel`, `## kop`, `- opsomming`, `> opmerking`, invulveld `{veld}`, alleen-als-blok
+  `[[als veld]] … [[einde]]` of `[[als veld=waarde]] … [[einde]]`. Ontbrekend gegeven verschijnt als `[…]`.
+- **Velden arbeidsovereenkomst** (voorstel, niet expliciet bevestigd): woonadres, geboortedatum, functie, datum in dienst,
+  bepaalde/onbepaalde tijd + einddatum, uren per week, bruto maandsalaris, proeftijd, vakantiedagen, standplaats,
+  cao (optioneel), concurrentie- en relatiebeding (ja/nee).
+- **Ondertekenen**: link per e-mail (30 dagen geldig) → code op de telefoon via Bird Verify (WhatsApp of sms; max 5 per
+  uur, 30 s tussen codes, 5 pogingen) → handtekening tekenen → akkoord. Arbeidsovereenkomst: ID-kopie verplicht,
+  versleuteld opgeslagen, alleen te openen met `contracts.hr` (wordt gelogd).
+- Daarna tekent **Gecko in het CRM** (ingelogd met 2FA; recht `contracts.sign`; de verzender is de Gecko-ondertekenaar).
+  Dan maakt het CRM de **pdf** (tekst, handtekeningen, bewijspagina, hash op elke pagina) en mailt de wederpartij een
+  downloadlink (1 jaar geldig).
+- Weigeren met reden, intrekken met reden, herinnering (nieuwe link).
+- **Rechten**: `contracts.manage` (leveranciers, partners, verwerkers), `contracts.hr` (arbeidsovereenkomsten),
+  `contracts.sign` (tekent namens Gecko). De beheerder heeft ze alle drie.
+- **Inplannen**: een installatiepartner komt pas in de planning als zowel de samenwerkings- als de
+  verwerkersovereenkomst getekend zijn. **Overgang** (voorstel): partners die vóór 6-12-2026 bestonden mogen tot en met
+  **5-1-2027** zonder contracten worden ingepland. In testmodus geldt de check niet; uit te zetten met de instelling
+  "Installatiepartner pas inplannen na getekende …".
+- **Account medewerker**: knop "CRM-account aanmaken" verschijnt pas als de arbeidsovereenkomst door beide partijen is
+  getekend; de medewerker krijgt een uitnodiging.
+- Contractbestanden (handtekeningen, pdf, ID-kopie) zijn niet via de gewone bestandsroute op te vragen.
+
+Nog niet (fase 2): herinnering 3 maanden voor verloop, contracten op de organisatie- en gebruikerskaart, automatisch
+klaarzetten bij een nieuwe partner/medewerker, bewaartermijn ID-kopie automatisch, erkend certificaat.

@@ -8,6 +8,7 @@ import { seed } from "../src/db/seed.js";
 import { systemActor } from "../src/lib/context.js";
 import { currentStep, totpAt } from "../src/lib/totp.js";
 import { roles } from "../src/modules/auth/schema.js";
+import { appSettings } from "../src/modules/settings/schema.js";
 import { productGroups } from "../src/modules/catalog/schema.js";
 import { organizations } from "../src/modules/organizations/schema.js";
 import { createUser } from "../src/modules/users/service.js";
@@ -34,6 +35,8 @@ export async function resetDb(db: Db) {
     await db.execute(sql.raw(`TRUNCATE ${rows.map((r) => `"${r.tablename}"`).join(", ")} RESTART IDENTITY CASCADE`));
   }
   await seed(db);
+  // Contractcheck bij inplannen staat in tests standaard uit; contracts.test.ts zet hem aan.
+  await db.insert(appSettings).values({ key: "contracts.required_for_planning", value: false });
 }
 
 export async function createTestContext(opts: { emailTransport?: EmailTransport | null; smsTransport?: SmsTransport | null; codeSender?: CodeSender | null; whatsappTransport?: WhatsappTransport | null } = {}): Promise<TestContext> {

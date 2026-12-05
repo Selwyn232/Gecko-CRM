@@ -643,3 +643,11 @@ th { background: transparent; text-transform: uppercase; letter-spacing: 0.04em;
 .contact-hint.ok { color: var(--success); }
 .contact-hint.warning { color: var(--warning, #9a6200); }
 .contact-hint.error { color: var(--danger); }
+
+/* Contracten */
+.contract-doc { font-size: 14px; line-height: 1.55; }
+.contract-doc h1 { font-size: 22px; margin: 0 0 12px; }
+.contract-doc h3 { font-size: 15px; margin: 18px 0 6px; }
+.contract-doc p { margin: 0 0 8px; }
+.contract-doc ul { margin: 0 0 8px; padding-left: 20px; }
+.contract-doc .alert { margin: 8px 0; }
