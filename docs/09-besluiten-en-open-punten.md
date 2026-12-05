@@ -103,7 +103,7 @@
 | O1 | Kan één offerte/order meerdere projecten bevatten (combikorting, gecombineerde schouw)? Eén of meerdere aanbetalingsfacturen? | Gecko (overleg) |
 | O2 | ~~Fee-percentage(s) per productgroep~~ — ingesteld en bevestigd 17-11-2026 (Greenteam: thuisbatterij en zonnepanelen 44%, warmtepomp 37%, isolatie 20%). Nog open: regels bij annulering/creditnota (nu via correctieregel) | Gecko |
 | O3 | Warmtefonds/SVN: hoe en wanneer keren zij uit, en in welke delen? | Gecko (navragen) |
-| O5 | Doet Gecko soms zelf de schouw? | Gecko |
+| O5 | ~~Doet Gecko soms zelf de schouw?~~ **Vervallen door B89:** er wordt niet meer geschouwd; de adviseur van de verkooppartner doet dat bij de offerte. | Gecko |
 | O6 | Materiaallevering bij partner of bij klant | Gecko + partners |
 | O7 | Subsidies (ISDE) en aanmelding netbeheerder: onderdeel van ontzorging? | Gecko |
 | O8 | Gedrag bij oplevering met restpunten: eindfactuur wachten of deels factureren? | Gecko |
@@ -120,7 +120,7 @@
 | O24 | ~~Partners met meerdere ploegen~~ — gebouwd (B50); aantal ploegen per partner invullen | Gecko |
 | O25 | Btw bij selfbilling installateurs: standaard "verlegd" (onderaanneming). Laten bevestigen door de accountant, per partner aan te passen bij Organisaties | Accountant |
 | O26 | ~~Selfbilling wekelijks bundelen~~ — gebouwd als instelling (B55), standaard uit | Gecko |
-| O27 | IP-adres achter de proxy van Render: aantal hops controleren (logregel "login proxy chain") en TRUST_PROXY_HOPS instellen; tot dan is het IP (pogingenlimiet, bewijs bij akkoorden) te vervalsen | Techniek |
+| O27 | ~~IP-adres achter de proxy van Render~~ **Afgerond 5-12-2026:** de logregel "login proxy chain" toonde steeds 2 schakels in X-Forwarded-For (Cloudflare → Render); `TRUST_PROXY_HOPS=2` staat in Render. Een zelf meegestuurde X-Forwarded-For telt niet meer mee voor het IP. Komt er een extra proxy bij (bv. eigen Cloudflare-instelling voor crm.gecko.nl), dan dit getal opnieuw bepalen. | Techniek |
 | O28 | ~~Inbox aanzetten~~ — actief sinds 22-11-2026: klanten mailen naar **klantenservice@gecko.nl** (Hostnet stuurt door naar klantenservice@mail.gecko.nl → Mailgun-route → CRM), antwoordadres van alle CRM-mails is klantenservice@gecko.nl; mail komt bij de klantspecialist van de klant (B81), onbekende afzenders bij de manager. Getest: mail binnen 2 seconden in het CRM. Nog doen: de tijdelijk gebruikte Mailgun-accountsleutel vervangen (stond in de chat) | Gecko |
 | O29 | ~~Backup activeren~~ — actief sinds 17-11-2026 (zie docs/12, "Huidige stand"). Nog te doen: (a) eerste **hersteltest** met de privésleutel, (b) in Render bij Notifications e-mail aanzetten voor "Cron job failed", (c) `ENCRYPTION_KEY` apart in de wachtwoordkluis bewaren | Gecko + Techniek |
 | O30 | ~~Greenteam-offertes: eigen systeem of Gecko CRM?~~ — besloten (B66): voorlopig eigen systeem, offertes worden ingelezen | Gecko + Greenteam |
