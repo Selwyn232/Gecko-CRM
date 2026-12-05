@@ -2,7 +2,7 @@ import { whatsappRoutes } from "./modules/whatsapp/routes.js";
 import { whatsappTransportFromConfig, type WhatsappTransport } from "./modules/whatsapp/transport.js";
 import { registerSpecialistGuard } from "./modules/specialists/guard.js";
 import { specialistRoutes } from "./modules/specialists/routes.js";
-import { smsTransportFromConfig, type SmsTransport } from "./modules/auth/sms.js";
+import { codeSenderFromConfig, localCodeSender, smsTransportFromConfig, type CodeSender, type SmsTransport } from "./modules/auth/sms.js";
 import cookie from "@fastify/cookie";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
@@ -53,6 +53,7 @@ import { organizationRoutes } from "./modules/organizations/routes.js";
 import { roleRoutes } from "./modules/roles/routes.js";
 import { inviteRoutes } from "./modules/users/invite-routes.js";
 import { apiKeyRoutes, userRoutes } from "./modules/users/routes.js";
+import { birdRoutes } from "./modules/bird/routes.js";
 
 /** PostgreSQL-foutcodes die we naar nette meldingen vertalen. */
 const PG_UNIQUE_VIOLATION = "23505";
@@ -70,6 +71,8 @@ export interface AppDeps {
   paymentProvider?: PaymentProvider;
   /** Sms (2FA). Standaard CM.com als CM_PRODUCT_TOKEN is ingesteld, anders geen sms. */
   smsTransport?: SmsTransport | null;
+  /** Verificatiecodes. Standaard Bird Verify als BIRD_API_KEY is ingesteld, anders eigen code via smsTransport. */
+  codeSender?: CodeSender | null;
   whatsappTransport?: WhatsappTransport | null;
 }
 
@@ -98,8 +101,11 @@ export async function buildApp({
   emailTransport = transportFromConfig(config),
   paymentProvider = paymentProviderFromConfig(config),
   smsTransport = smsTransportFromConfig(config),
+  codeSender,
   whatsappTransport = whatsappTransportFromConfig(config),
 }: AppDeps) {
+  // Tests geven een sms-transport mee: dan altijd de eigen code, ook als er (lokaal) een Bird-sleutel staat.
+  const codes = codeSender !== undefined ? codeSender : config.NODE_ENV === "test" ? (smsTransport ? localCodeSender(smsTransport, config.APP_NAME) : null) : codeSenderFromConfig(config, smsTransport);
   const billing: BillingDeps = { config, emailTransport, paymentProvider, whatsappTransport };
   const app = Fastify({
     logger:
@@ -134,7 +140,7 @@ export async function buildApp({
     });
   }
 
-  const authService = new AuthService(db, config, smsTransport);
+  const authService = new AuthService(db, config, codes);
   await app.register(authPlugin, { db, authService });
 
   app.setErrorHandler((err: FastifyError & { code?: string; cause?: { code?: string } }, req, reply) => {
@@ -219,6 +225,7 @@ export async function buildApp({
       await api.register(portalRoutes, { db, config, deps: billing });
       await api.register(specialistRoutes, { db, config, emailTransport });
       await api.register(whatsappRoutes, { db, config, whatsappTransport });
+      await api.register(birdRoutes, { db, config });
     },
     { prefix: "/api" },
   );

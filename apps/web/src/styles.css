@@ -637,3 +637,9 @@ th { background: transparent; text-transform: uppercase; letter-spacing: 0.04em;
 .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
 .filter-bar input[type="search"] { flex: 1 1 260px; min-width: 0; }
 .filter-bar select { flex: 0 1 auto; max-width: 100%; }
+
+/* Bird Lookup: hint onder telefoon- en e-mailveld */
+.contact-hint { display: block; font-size: 12px; margin-top: 4px; font-weight: 500; }
+.contact-hint.ok { color: var(--success); }
+.contact-hint.warning { color: var(--warning, #9a6200); }
+.contact-hint.error { color: var(--danger); }

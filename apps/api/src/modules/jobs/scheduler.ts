@@ -5,6 +5,7 @@ import { sendAppointmentReminders } from "../planning/service.js";
 import { autoWeeklyDrafts } from "../selfbilling/service.js";
 import { processOutbox } from "./outbox.js";
 import { purgeLocations } from "../technicians/service.js";
+import { purgeLookups } from "../bird/lookup.js";
 
 /**
  * Achtergrondtaken in hetzelfde proces als de API (één server is voldoende bij dit volume).
@@ -42,6 +43,7 @@ export function startScheduler(db: Db, deps: BillingDeps, log: (msg: string, dat
     }
     try {
       await purgeLocations(db);
+      await purgeLookups(db);
     } catch (err) {
       log("locaties opruimen fout", { error: String(err) });
     }

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { ContactHint } from "../components/ContactHint";
 import { api, type CustomerDetail, type CustomerSummary, type Paged } from "../api";
 import { useAuth } from "../auth";
 import { GreenteamImportModal } from "../components/GreenteamImport";
@@ -132,8 +133,14 @@ export function CustomerForm({ customer, onClose, onSaved }: { customer?: Custom
         <div className="grid-2">
           <Field label="Voornaam"><input value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} autoFocus /></Field>
           <Field label="Achternaam"><input value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} required /></Field>
-          <Field label="E-mail"><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
-          <Field label="Telefoon"><input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="06 12345678" /></Field>
+          <Field label="E-mail">
+            <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            <ContactHint kind="email" value={form.email} initial={customer?.email} onSuggestion={(email) => setForm({ ...form, email })} />
+          </Field>
+          <Field label="Telefoon">
+            <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="06 12345678" />
+            <ContactHint kind="phone" value={form.phone} initial={customer?.phone} />
+          </Field>
         </div>
         <Field label="Binnengekomen via">
           <select value={form.salesChannelId} onChange={(e) => setForm({ ...form, salesChannelId: e.target.value })}>

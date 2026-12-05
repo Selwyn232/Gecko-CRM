@@ -199,6 +199,18 @@ export const authRoutes: FastifyPluginAsyncZod<{ authService: AuthService; confi
   app.post("/auth/mfa/sms/send", { config: { auth: "password", rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (req) =>
     authService.sendLoginSms(req.auth!.user, req.actor),
   );
+  /** "Code niet ontvangen?": via het volgende kanaal (bij Bird: WhatsApp → sms), anders opnieuw versturen. */
+  app.post(
+    "/auth/mfa/sms/resend",
+    { config: { auth: "password", rateLimit: { max: 3, timeWindow: "1 minute" } }, schema: { body: z.object({ purpose: z.enum(["setup", "login"]) }) } },
+    async (req) => {
+      if (req.body.purpose === "setup") {
+        if (req.auth!.impersonatorUserId) selfOnly();
+        return authService.resendSetupCode(req.auth!.user, req.actor);
+      }
+      return authService.resendLoginCode(req.auth!.user, req.actor);
+    },
+  );
 
   // ---------------------------------------------------------------- Passkeys (Face ID e.d.)
   const WebAuthnResponse = z.looseObject({ id: z.string().min(1).max(1024), type: z.literal("public-key"), response: z.looseObject({}) });

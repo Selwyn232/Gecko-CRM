@@ -267,9 +267,18 @@ function PasskeyVerifyButton({ onDone, primary }: { onDone: () => Promise<void>;
   );
 }
 
+interface SentCode {
+  phone: string;
+  expiresInMinutes: number;
+  channel?: string;
+}
+/** "Code niet ontvangen?": bij Bird via het volgende kanaal (WhatsApp → sms), anders opnieuw. */
+const resendCode = (purpose: "setup" | "login") => api.post<SentCode>("/auth/mfa/sms/resend", { purpose });
+
 function SmsSetupStep({ onDone, onBack }: { onDone: (codes: string[]) => void; onBack: () => void }) {
   const [phone, setPhone] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [via, setVia] = useState("sms");
   const [code, setCode] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -279,8 +288,9 @@ function SmsSetupStep({ onDone, onBack }: { onDone: (codes: string[]) => void; o
     setError(null);
     setBusy(true);
     try {
-      const r = await api.post<{ phone: string }>("/auth/mfa/sms/setup", { phone });
+      const r = await api.post<SentCode>("/auth/mfa/sms/setup", { phone });
       setSentTo(r.phone);
+      setVia(r.channel ?? "sms");
     } catch (err) {
       setError(err);
     } finally {
@@ -301,21 +311,21 @@ function SmsSetupStep({ onDone, onBack }: { onDone: (codes: string[]) => void; o
   return sentTo ? (
     <form onSubmit={confirm}>
       <h2>Code invullen</h2>
-      <p className="muted">We hebben een code van 6 cijfers gestuurd naar {sentTo}. De code is 5 minuten geldig.</p>
+      <p className="muted">We hebben een code van 6 cijfers via {via} gestuurd naar {sentTo}. De code is 5 minuten geldig.</p>
       <ErrorBox error={error} />
-      <Field label="Code uit de sms">
+      <Field label={`Code uit ${via === "WhatsApp" ? "WhatsApp" : "de sms"}`}>
         <input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
       </Field>
       <button className="btn primary" style={{ width: "100%", justifyContent: "center" }}>Bevestigen</button>
       <div className="row" style={{ justifyContent: "space-between", marginTop: 12 }}>
-        <button type="button" className="btn small" onClick={() => void send()} disabled={busy}>Nieuwe code sturen</button>
+        <button type="button" className="btn small" disabled={busy} onClick={() => void resendCode("setup").then((r) => setVia(r.channel ?? "sms")).catch(setError)}>Code niet ontvangen?</button>
         <button type="button" className="btn small" onClick={() => { setSentTo(null); setCode(""); }}>Ander nummer</button>
       </div>
     </form>
   ) : (
     <form onSubmit={send}>
-      <h2>Sms instellen</h2>
-      <p className="muted">Vul je mobiele nummer in. We sturen een code om het nummer te bevestigen.</p>
+      <h2>Code via je telefoon instellen</h2>
+      <p className="muted">Vul je mobiele nummer in. We sturen een code (via WhatsApp of sms) om het nummer te bevestigen.</p>
       <ErrorBox error={error} />
       <Field label="Mobiel nummer">
         <input type="tel" inputMode="tel" autoComplete="tel" placeholder="06 12345678" value={phone} onChange={(e) => setPhone(e.target.value)} required autoFocus />
@@ -333,13 +343,25 @@ function SmsVerifyStep({ phone, onDone }: { phone: string | null; onDone: () => 
   const [value, setValue] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [via, setVia] = useState("sms");
   const sentOnce = useRef(false);
+  const other = async () => {
+    setError(null);
+    try {
+      const r = await resendCode("login");
+      setVia(r.channel ?? "sms");
+      setNotice(`Nieuwe code via ${r.channel ?? "sms"} verstuurd naar ${r.phone}.`);
+    } catch (err) {
+      setError(err);
+    }
+  };
 
   const send = async () => {
     setError(null);
     try {
-      const r = await api.post<{ phone: string }>("/auth/mfa/sms/send");
-      setNotice(`Code verstuurd naar ${r.phone}. Geldig 5 minuten.`);
+      const r = await api.post<SentCode>("/auth/mfa/sms/send");
+      setVia(r.channel ?? "sms");
+      setNotice(`Code via ${r.channel ?? "sms"} verstuurd naar ${r.phone}. Geldig 5 minuten.`);
     } catch (err) {
       setError(err);
     }
@@ -364,15 +386,15 @@ function SmsVerifyStep({ phone, onDone }: { phone: string | null; onDone: () => 
   return (
     <form onSubmit={submit}>
       <h2>Verificatie</h2>
-      <p className="muted">{useRecovery ? "Vul een van je herstelcodes in." : notice ?? `We sturen een code per sms${phone ? ` naar ${phone}` : ""}…`}</p>
+      <p className="muted">{useRecovery ? "Vul een van je herstelcodes in." : notice ?? `We sturen een code${phone ? ` naar ${phone}` : ""}…`}</p>
       <ErrorBox error={error} />
-      <Field label={useRecovery ? "Herstelcode" : "Code uit de sms"}>
+      <Field label={useRecovery ? "Herstelcode" : `Code uit ${via === "WhatsApp" ? "WhatsApp" : "de sms"}`}>
         <input inputMode={useRecovery ? "text" : "numeric"} value={value} onChange={(e) => setValue(e.target.value)} autoComplete="one-time-code" required autoFocus />
       </Field>
       <button className="btn primary" style={{ width: "100%", justifyContent: "center" }}>Verifiëren</button>
       <div className="row" style={{ justifyContent: "space-between", marginTop: 12, gap: 8 }}>
-        {!useRecovery && <button type="button" className="btn small" onClick={() => void send()}>Nieuwe code sturen</button>}
-        <button type="button" className="btn small" onClick={() => setUseRecovery(!useRecovery)}>{useRecovery ? "Code per sms" : "Herstelcode gebruiken"}</button>
+        {!useRecovery && <button type="button" className="btn small" onClick={() => void other()}>Code niet ontvangen?</button>}
+        <button type="button" className="btn small" onClick={() => setUseRecovery(!useRecovery)}>{useRecovery ? "Code via telefoon" : "Herstelcode gebruiken"}</button>
         <button type="button" className="btn small" onClick={logout}>Annuleren</button>
       </div>
       {me?.hasPasskey && passkeySupported() && <PasskeyVerifyButton onDone={onDone} />}

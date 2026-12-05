@@ -1,4 +1,4 @@
-import { randomBytes, randomInt } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import type { Config } from "../../config.js";
 import type { Db } from "../../db/client.js";
@@ -10,12 +10,11 @@ import { recordAudit } from "../audit/service.js";
 import { loadPermissions } from "./access.js";
 import { assertPasswordPolicy, getDummyHash, hashPassword, verifyPassword } from "./password.js";
 import { apiKeys, recoveryCodes, sessions, smsCodes, users, type User } from "./schema.js";
-import type { SmsTransport } from "./sms.js";
+import { SMS_CODE_MINUTES, type CodeSender } from "./sms.js";
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
 const RECOVERY_CODE_COUNT = 10;
-const SMS_CODE_MINUTES = 5;
 const SMS_MAX_ATTEMPTS = 5;
 const SMS_MIN_INTERVAL_MS = 30_000;
 const SMS_MAX_PER_HOUR = 5;
@@ -29,6 +28,11 @@ export function normalizeMobile(input: string) {
   if (v.startsWith("+31") && !v.startsWith("+316")) throw badRequest("invalid_phone", "Vul een mobiel nummer in (06…); een vast nummer kan geen sms ontvangen");
   return v;
 }
+
+/** sms_codes.code_hash: code nog onderweg, of code bewaard bij de provider (Bird Verify). */
+const PENDING_HASH = "pending";
+const REMOTE_HASH = "remote";
+const channelLabel = (c: string | null) => (c === "whatsapp" ? "WhatsApp" : c === "voice" ? "telefoon" : c === "email" ? "e-mail" : "sms");
 
 /** "+31612345678" → "06 ••••• 678" (zodat de gebruiker ziet waar de code heen gaat). */
 export const maskPhone = (p: string) => (p.startsWith("+316") ? `06 ••••• ${p.slice(-3)}` : `${p.slice(0, 4)} ••••• ${p.slice(-3)}`);
@@ -53,10 +57,10 @@ export class AuthService {
   constructor(
     private readonly db: Db,
     private readonly config: Config,
-    private readonly sms: SmsTransport | null = null,
+    private readonly sms: CodeSender | null = null,
   ) {}
 
-  /** Is sms-2FA technisch beschikbaar (CM.com ingesteld)? */
+  /** Is sms-2FA technisch beschikbaar (Bird of CM.com ingesteld)? */
   get smsAvailable() {
     return this.sms !== null;
   }
@@ -348,23 +352,62 @@ export class AuthService {
     if (recent.length >= SMS_MAX_PER_HOUR) {
       throw new AppError(429, "sms_rate_limited", "Te veel codes aangevraagd. Probeer het over een uur opnieuw of gebruik een herstelcode");
     }
-    const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+    // Eerst een regel (voor wachttijd en pogingen), dan versturen; de code-hash volgt na het versturen.
     const [row] = await this.db.transaction(async (tx) => {
       await tx.update(smsCodes).set({ usedAt: new Date() }).where(and(eq(smsCodes.userId, user.id), eq(smsCodes.purpose, purpose), isNull(smsCodes.usedAt)));
       return tx
         .insert(smsCodes)
-        .values({ userId: user.id, purpose, phone, codeHash: sha256(`${user.id}:${code}`), expiresAt: new Date(now + SMS_CODE_MINUTES * 60_000) })
+        .values({ userId: user.id, purpose, phone, codeHash: PENDING_HASH, expiresAt: new Date(now + SMS_CODE_MINUTES * 60_000) })
         .returning({ id: smsCodes.id });
     });
+    let channel: string | null = null;
     try {
-      await this.sms.send(phone, `Uw code voor ${this.config.APP_NAME}: ${code}. Geldig ${SMS_CODE_MINUTES} minuten. Deel deze code met niemand.`, row!.id);
+      const sent = await this.sms.send(phone, row!.id);
+      channel = sent.channel;
+      // Bird bewaart de code zelf (REMOTE_HASH); bij een eigen code alleen de hash.
+      await this.db.update(smsCodes).set({ codeHash: sent.code === null ? REMOTE_HASH : sha256(`${user.id}:${sent.code}`) }).where(eq(smsCodes.id, row!.id));
     } catch (err) {
       await this.db.update(smsCodes).set({ usedAt: new Date() }).where(eq(smsCodes.id, row!.id));
-      await recordAudit(this.db, actor, { action: "auth.sms_failed", entityType: "user", entityId: user.id, metadata: { purpose, error: err instanceof Error ? err.message.slice(0, 200) : String(err) } });
-      throw new AppError(502, "sms_failed", "De sms kon niet worden verstuurd. Probeer het opnieuw of gebruik een herstelcode");
+      await recordAudit(this.db, actor, { action: "auth.sms_failed", entityType: "user", entityId: user.id, metadata: { purpose, provider: this.sms.name, error: err instanceof Error ? err.message.slice(0, 200) : String(err) } });
+      throw new AppError(502, "sms_failed", "De code kon niet worden verstuurd. Probeer het opnieuw of gebruik een herstelcode");
     }
-    await recordAudit(this.db, actor, { action: "auth.sms_sent", entityType: "user", entityId: user.id, metadata: { purpose, phone: maskPhone(phone) } });
-    return { phone: maskPhone(phone), expiresInMinutes: SMS_CODE_MINUTES };
+    await recordAudit(this.db, actor, { action: "auth.sms_sent", entityType: "user", entityId: user.id, metadata: { purpose, phone: maskPhone(phone), provider: this.sms.name, channel } });
+    return { phone: maskPhone(phone), expiresInMinutes: SMS_CODE_MINUTES, channel: channelLabel(channel) };
+  }
+
+  /** "Code niet ontvangen?": dezelfde code-aanvraag via het volgende kanaal (alleen bij Bird). */
+  private async resendOtherChannel(user: User, purpose: "setup" | "login", actor: ActorContext) {
+    if (!this.sms) throw badRequest("sms_unavailable", "Sms is (nog) niet ingesteld");
+    const [row] = await this.db
+      .select()
+      .from(smsCodes)
+      .where(and(eq(smsCodes.userId, user.id), eq(smsCodes.purpose, purpose), isNull(smsCodes.usedAt), gt(smsCodes.expiresAt, new Date())))
+      .orderBy(sql`${smsCodes.createdAt} desc`)
+      .limit(1);
+    if (!row) throw badRequest("no_code", "Vraag eerst een code aan");
+    if (row.codeHash !== REMOTE_HASH || !this.sms.nextChannel) return this.sendCode(user, purpose, row.phone, actor);
+    try {
+      const { channel } = await this.sms.nextChannel(row.phone);
+      await recordAudit(this.db, actor, { action: "auth.sms_next_channel", entityType: "user", entityId: user.id, metadata: { purpose, channel } });
+      return { phone: maskPhone(row.phone), expiresInMinutes: SMS_CODE_MINUTES, channel: channelLabel(channel) };
+    } catch {
+      // Geen volgend kanaal meer: gewoon opnieuw versturen (met de normale wachttijd).
+      return this.sendCode(user, purpose, row.phone, actor);
+    }
+  }
+
+  async resendSetupCode(user: User, actor: ActorContext) {
+    if (mfaMethod(user)) throw conflict("mfa_already_enabled", "Tweestapsverificatie is al ingesteld");
+    await this.assertSmsAllowed(user);
+    return this.resendOtherChannel(user, "setup", actor);
+  }
+
+  async resendLoginCode(user: User, actor: ActorContext) {
+    if (!user.smsEnabledAt || !user.smsPhone) throw badRequest("sms_not_enabled", "Sms-verificatie is niet ingesteld voor dit account");
+    if (user.lockedUntil && user.lockedUntil > new Date()) {
+      throw new AppError(423, "account_locked", "Account tijdelijk geblokkeerd na te veel mislukte pogingen");
+    }
+    return this.resendOtherChannel(user, "login", actor);
   }
 
   /** Controleert een sms-code (binnen een transactie). Telt pogingen; na 5 fouten is de code ongeldig. */
@@ -376,8 +419,13 @@ export class AuthService {
       .orderBy(sql`${smsCodes.createdAt} desc`)
       .limit(1)
       .for("update");
-    if (!row || row.attempts >= SMS_MAX_ATTEMPTS) return null;
-    if (row.codeHash !== sha256(`${userId}:${code.replace(/\s/g, "")}`)) {
+    if (!row || row.attempts >= SMS_MAX_ATTEMPTS || row.codeHash === PENDING_HASH) return null;
+    const clean = code.replace(/\s/g, "");
+    const ok =
+      row.codeHash === REMOTE_HASH
+        ? Boolean(this.sms?.check) && /^\d{4,8}$/.test(clean) && (await this.sms!.check!(row.phone, clean).catch(() => false))
+        : row.codeHash === sha256(`${userId}:${clean}`);
+    if (!ok) {
       await tx.update(smsCodes).set({ attempts: row.attempts + 1 }).where(eq(smsCodes.id, row.id));
       return null;
     }

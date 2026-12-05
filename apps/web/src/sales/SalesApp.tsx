@@ -2,6 +2,7 @@ import { PasskeysButton } from "../components/Passkeys";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import { ContactHint } from "../components/ContactHint";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { ChangePasswordModal } from "../components/ChangePassword";
@@ -183,8 +184,14 @@ function NewQuote({ onClose, onCreated }: { onClose: () => void; onCreated: (id:
             <div className="grid-2">
               <Field label="Voornaam"><input value={cust.firstName} onChange={set("firstName")} /></Field>
               <Field label="Achternaam"><input value={cust.lastName} onChange={set("lastName")} required /></Field>
-              <Field label="E-mail (voor de offerte)"><input type="email" value={cust.email} onChange={set("email")} required /></Field>
-              <Field label="Telefoon"><input value={cust.phone} onChange={set("phone")} /></Field>
+              <Field label="E-mail (voor de offerte)">
+                <input type="email" value={cust.email} onChange={set("email")} required />
+                <ContactHint kind="email" value={cust.email} onSuggestion={(email) => setCust({ ...cust, email })} />
+              </Field>
+              <Field label="Telefoon">
+                <input value={cust.phone} onChange={set("phone")} />
+                <ContactHint kind="phone" value={cust.phone} />
+              </Field>
               <Field label="Straat"><input value={cust.street} onChange={set("street")} required /></Field>
               <Field label="Huisnummer"><input value={cust.houseNumber} onChange={set("houseNumber")} required /></Field>
               <Field label="Postcode"><input value={cust.postalCode} onChange={set("postalCode")} required /></Field>

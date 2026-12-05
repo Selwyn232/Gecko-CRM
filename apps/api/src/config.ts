@@ -40,6 +40,11 @@ const ConfigSchema = z.object({
   MOLLIE_API_KEY: z.string().optional(),
   /** Sms (2FA) via CM.com: product token uit het CM.com-portaal. Zonder token is sms-2FA niet beschikbaar. */
   CM_PRODUCT_TOKEN: z.string().optional(),
+  /**
+   * Bird (bird.com): verificatiecodes (Verify, B91) en controle van telefoonnummers en e-mailadressen (Lookup).
+   * Werkruimte-sleutel "bk_eu1_…"; de regio volgt uit de sleutel. Heeft voorrang op CM.com voor 2FA-codes.
+   */
+  BIRD_API_KEY: z.string().optional(),
   /** Afzender van de sms: max. 11 letters/cijfers. */
   SMS_SENDER: z.string().regex(/^[A-Za-z0-9]{1,11}$/, "SMS_SENDER: max. 11 letters/cijfers").default("Gecko"),
   /**
