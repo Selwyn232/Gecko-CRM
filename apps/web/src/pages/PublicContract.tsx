@@ -115,9 +115,9 @@ function SignForm({ token, data, onDone }: { token: string; data: PublicContract
       <h2>Ondertekenen</h2>
       <ErrorBox error={requestCode.error ?? sign.error} />
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (ready) sign.mutate(); }}>
-        <Field label="Je handtekening">
-          <SignaturePad onChange={setSignature} hint="Teken hier met je vinger of muis" />
-        </Field>
+        {/* Niet in een <label>: dan stuurt de browser elke tik door naar de knop "Wissen". */}
+        <div className="field">Je handtekening</div>
+        <SignaturePad onChange={setSignature} hint="Teken hier met je vinger of muis" />
         {data.needsIdCopy && (
           <Field label="Kopie identiteitsbewijs (foto of pdf; maak je BSN onleesbaar)">
             <input

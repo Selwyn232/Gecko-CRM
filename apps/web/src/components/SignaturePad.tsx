@@ -52,7 +52,8 @@ export function SignaturePad({ onChange, hint = "Laat de klant hier tekenen" }: 
     onChange(null);
   };
   return (
-    <div>
+    // Klik niet laten doorgeven aan een omringend <label> (die zou de knop "Wissen" activeren).
+    <div onClick={(e) => e.target === ref.current && e.preventDefault()}>
       <canvas
         ref={ref}
         onPointerDown={down}
